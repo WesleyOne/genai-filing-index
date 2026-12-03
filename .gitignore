@@ -1,0 +1,15 @@
+# 原始 PDF 附件（体积大，不需要提交到仓库）
+raw/*.pdf
+raw/*.bin
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 本地备份和中间文件
+data/filings.backup.json
+data/filings_coords.json
+data/ai_queue.json
+data/ai_queue_fixed.json
+detect.log
+repair.log

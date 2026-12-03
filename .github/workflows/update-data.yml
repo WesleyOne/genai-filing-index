@@ -1,0 +1,100 @@
+name: 更新备案数据
+
+on:
+  schedule:
+    # 每周一 02:00 UTC（北京时间 10:00）。GitHub cron 可能延迟，对本场景无影响。
+    - cron: '0 2 * * 1'
+  workflow_dispatch:  # 支持手动触发
+
+permissions:
+  contents: write
+  pull-requests: write
+  models: read  # GitHub Models AI 修复层使用
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 检测新附件
+        id: detect
+        run: |
+          python scripts/detect.py | tee detect.log
+          COUNT=$(grep 'NEW_COUNT=' detect.log | sed 's/NEW_COUNT=//' | tail -1)
+          echo "new_count=${COUNT:-0}" >> $GITHUB_OUTPUT
+
+      - name: 解析与校验
+        if: steps.detect.outputs.new_count != '0'
+        run: |
+          python scripts/parse.py
+          python scripts/validate.py
+
+      - name: AI 修复字段错位（可选，默认关闭）
+        if: steps.detect.outputs.new_count != '0' && vars.AI_REPAIR_ENABLED == '1'
+        id: ai_repair
+        env:
+          # GitHub Actions 内置 token，配合 permissions.models: read 使用
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AI_REPAIR_ENABLED: '1'
+        run: |
+          python scripts/ai_repair.py --limit ${{ vars.AI_REPAIR_LIMIT || '100' }} | tee repair.log
+          COUNT=$(grep 'REPAIR_COUNT=' repair.log | sed 's/REPAIR_COUNT=//' | tail -1)
+          echo "repair_count=${COUNT:-0}" >> $GITHUB_OUTPUT
+
+      - name: 生成数据摘要
+        if: steps.detect.outputs.new_count != '0'
+        id: summary
+        run: |
+          COUNT=$(python3 -c "import json; print(len(json.load(open('data/filings.json'))))")
+          echo "count=$COUNT" >> $GITHUB_OUTPUT
+
+      - name: 创建 PR 等待审核
+        if: steps.detect.outputs.new_count != '0'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore: 自动更新备案数据（${{ github.run_number }}）"
+          title: "📊 备案数据更新 - 新增 ${{ steps.detect.outputs.new_count }} 个批次"
+          body: |
+            自动抓取网信办公告附件并解析入库。
+
+            - 新批次: ${{ steps.detect.outputs.new_count }} 个
+            - 当前总记录: ${{ steps.summary.outputs.count }} 条
+            - 校验: 已通过字段完整率与增量合理性检查
+            - AI 修复建议: ${{ steps.ai_repair.outputs.repair_count || '0' }} 条（存于 data/ai_repairs.json，**未自动合并**，请单独审核）
+
+            **请审核 diff 后合并。AI 修复建议需人工确认后才可应用。**
+          branch: auto/data-update
+          delete-branch: true
+          reviewers: ${{ secrets.REVIEWER_GITHUB_USERNAME }}
+          labels: data-update
+
+      - name: 失败告警（Server 酱微信）
+        if: failure()
+        run: |
+          curl -sS -X POST "https://sctapi.ftqq.com/${{ secrets.SCT_KEY }}.send" \
+            --data-urlencode "title=备案数据更新失败" \
+            --data-urlencode "desp=仓库 ${{ github.repository }} 的更新流程第 ${{ github.run_number }} 次运行失败。请查看 Actions 日志。" \
+            || true
+
+      - name: 成功通知（Server 酱微信，可选）
+        if: success() && steps.detect.outputs.new_count != '0'
+        run: |
+          curl -sS -X POST "https://sctapi.ftqq.com/${{ secrets.SCT_KEY }}.send" \
+            --data-urlencode "title=备案数据更新：新增批次待审核" \
+            --data-urlencode "desp=新增 ${{ steps.detect.outputs.new_count }} 个批次，当前共 ${{ steps.summary.outputs.count }} 条记录。请到 GitHub 审核 PR：${{ github.server_url }}/${{ github.repository }}/pulls" \
+            || true

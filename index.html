@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生成式AI备案查询 · 一键跳转 + 补贴匹配</title>
+<style>
+:root {
+  --bg: #f7f8fa; --card: #fff; --ink: #1a1d21; --muted: #5c6470;
+  --border: #e3e6ea; --blue: #185fa5; --blue-bg: #e6f1fb;
+  --green: #0f6e56; --green-bg: #e1f5ee; --amber: #ba7517; --amber-bg: #faeeda;
+  --purple: #534ab7; --purple-bg: #eeedfe;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.6; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 60px; }
+header h1 { font-size: 24px; margin: 0 0 6px; font-weight: 600; }
+header p { color: var(--muted); margin: 0 0 24px; font-size: 13px; }
+.stats { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 20px; min-width: 140px; }
+.stat-value { font-size: 22px; font-weight: 600; color: var(--blue); }
+.stat-label { font-size: 12px; color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 20px; }
+.filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+@media (max-width: 720px) { .filters { grid-template-columns: 1fr; } }
+.filters label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.filters input, .filters select { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; }
+.filters input:focus, .filters select:focus { outline: 2px solid var(--blue-bg); border-color: var(--blue); }
+.result-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+.row { display: flex; gap: 16px; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
+.row:last-child { border-bottom: none; }
+.row-main { flex: 1; min-width: 0; }
+.row-title { font-weight: 500; font-size: 15px; margin-bottom: 6px; }
+.row-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); }
+.row-meta code { background: #f0f2f5; padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+.row-links { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+.platform-link { font-size: 12px; color: var(--blue); text-decoration: none; white-space: nowrap; }
+.platform-link:hover { text-decoration: underline; }
+.badge { font-size: 11px; padding: 1px 8px; border-radius: 12px; font-weight: 500; }
+.badge-filing { background: var(--blue-bg); color: var(--blue); }
+.badge-registration { background: var(--green-bg); color: var(--green); }
+.badge-change { background: var(--amber-bg); color: var(--amber); }
+.badge-mobile { background: var(--purple-bg, #f3e8ff); color: var(--purple, #7c3aed); }
+.badge-persona { background: var(--pink-bg, #fce7f3); color: var(--pink, #db2777); }
+.subsidy-hit { font-size: 12px; color: var(--amber); margin-top: 6px; }
+.empty { text-align: center; color: var(--muted); padding: 40px; }
+#pagination { display: flex; gap: 12px; justify-content: center; align-items: center; margin-top: 20px; font-size: 13px; color: var(--muted); }
+#pagination button { padding: 6px 14px; border: 1px solid var(--border); background: var(--card); border-radius: 6px; cursor: pointer; font-size: 13px; }
+#pagination button:disabled { opacity: .4; cursor: not-allowed; }
+h2 { font-size: 17px; margin: 32px 0 14px; }
+.subsidy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.subsidy-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.subsidy-city { font-size: 12px; color: var(--purple); background: var(--purple-bg); display: inline-block; padding: 2px 8px; border-radius: 10px; }
+.subsidy-name { font-weight: 500; margin: 8px 0 4px; }
+.subsidy-amount { color: var(--amber); font-weight: 500; }
+.subsidy-cond { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.subsidy-card a { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--blue); text-decoration: none; }
+footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>生成式AI备案查询</h1>
+    <p>检索网信办备案信息 · 一键跳转企查查等平台查看详情 · 匹配地方补贴政策</p>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-value" id="total-count">—</div><div class="stat-label">备案记录总数</div></div>
+    <div class="stat"><div class="stat-value" id="batch-count">—</div><div class="stat-label">收录批次</div></div>
+    <div class="stat"><div class="stat-value" id="data-date">—</div><div class="stat-label">最新备案时间</div></div>
+  </div>
+
+  <div class="card">
+    <div class="filters">
+      <div><label>关键词（模型名 / 企业名 / 备案号）</label><input id="q-keyword" placeholder="例如：大模型、科技有限公司"></div>
+      <div><label>属地</label><input id="q-region" placeholder="例如：上海、浙江"></div>
+      <div><label>类型</label>
+        <select id="q-type"><option value="">全部</option><option value="filing">备案</option><option value="registration">登记</option><option value="mobile">手机端侧</option><option value="persona">拟人化互动</option><option value="change">变更</option></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="result-head"><span>找到 <strong id="result-count">—</strong> 条记录</span><span>点击右侧链接在第三方平台查看企业详情</span></div>
+    <div id="results"><div class="empty">加载中...</div></div>
+    <div id="pagination"></div>
+  </div>
+
+  <h2>地方补贴政策</h2>
+  <div class="subsidy-grid" id="subsidy-list"></div>
+
+  <footer>
+    数据来源：国家互联网信息办公室公示公告。备案信息仅供参考，以官方原文为准；补贴匹配为"可能符合"，具体以当地政策为准。
+    一键跳转不抓取、不转存第三方平台数据。
+  </footer>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>
