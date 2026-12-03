@@ -3,7 +3,7 @@
 仓库地址配置（二选一）：
   1) 本地文件 .publish.json（已 gitignore，适合放带 token 的 HTTPS 地址）
      {"repo": "https://github.com/<用户>/<仓库>.git", "branch": "main"}
-  2) 已存在的 git remote origin
+  2) 已存在的 git remote origin（本项目用这个，凭据走系统钥匙串）
 
 用法：
   python3 scripts/publish.py                 # 提交并推送

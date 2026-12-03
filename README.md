@@ -2,6 +2,10 @@
 
 备案检索 + 一键跳转第三方平台 + 地方补贴匹配。纯静态站点，零现金支出。
 
+- GitHub 仓库：`WesleyOne/genai-filing-index`
+- 在线站点：`https://wesleyone.github.io/genai-filing-index/`
+- 本地目录：`ai-filing-tool`（目录名与仓库名不同，不影响使用）
+
 **数据链路已重构**：本地 WorkBuddy 下载附件 → 坐标解析 → AI 对照 PDF 原文复核 → 生成可靠 Excel → 网页数据从 Excel 回读 → 推送 GitHub Pages 自动更新。
 
 ## 流程总览
@@ -109,15 +113,16 @@ AI 输出 `data/review_fixed.json`，只写需要改的字段：
 
 ## 推送到 GitHub Pages
 
-首次配置（二选一）：
+本项目已配置好 `origin` 指向 `https://github.com/WesleyOne/genai-filing-index.git`，`publish` 阶段会直接读取 `git remote get-url origin`，日常无需额外配置。
+
+换仓库或换机器时，二选一：
 
 ```bash
-# 方式 A：本地配置文件（可放带 token 的 HTTPS 地址）
-# 新建 .publish.json：
-# {"repo": "https://github.com/<用户>/<仓库>.git", "branch": "main"}
+# 方式 A：已有 remote（推荐，凭据走系统钥匙串）
+git remote add origin https://github.com/<用户>/<仓库>.git
 
-# 方式 B：已有 remote
-git remote add origin <仓库地址>
+# 方式 B：本地 .publish.json（gitignore，可放带 token 的 HTTPS 地址）
+# {"repo": "https://github.com/<用户>/<仓库>.git", "branch": "main"}
 ```
 
 仓库侧只需做一次：Settings → Pages → Source 选 `GitHub Actions`。`deploy.yml` 监听 `main` 分支的 `data/**` 变更，推送后自动部署。
