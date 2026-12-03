@@ -1,30 +1,86 @@
 [
   {
     "city": "广州海珠",
-    "name": "大模型备案奖励",
-    "amount": "首次完成国家级大模型备案：非规上企业最高 50 万，规上最高 100 万",
-    "condition": "企业注册地、税务关系在海珠区；首次完成国家网信办生成式AI服务备案",
-    "source": "https://www.haizhu.gov.cn/"
+    "name": "国家级大模型备案一次性扶持",
+    "doc_no": "海人工智能发展规字〔2026〕1号",
+    "doc_title": "广州市海珠区促进人工智能大模型应用实施细则",
+    "issuer": "广州市海珠区人工智能发展局、广州市海珠区科技工业商务和信息化局",
+    "amount": "首次完成国家级生成式AI上线备案：非规上企业最高 50 万，规上企业最高 100 万；算法备案另给最高 15/20 万",
+    "condition": "适用于广州人工智能与数字经济试验区琶洲核心区和环海珠湿地创芯价值圈范围内的大模型企业；须诚信经营、无重大安全事故、财务制度健全。同一企业按就高补差、不重复享受",
+    "valid_from": "2026-03-01",
+    "valid_until": "2027-03-19",
+    "valid_kind": "policy",
+    "valid_note": "第十五条：本细则自印发之日起施行，有效期至2027年3月19日；原海科工商信规字〔2024〕1号同时废止。有效期届满后未支付完毕的支持资金继续执行",
+    "source": "https://www.haizhu.gov.cn/hzdt/hzyw/hzzc/content/post_10705902.html",
+    "source_label": "海珠区人民政府 · 政策原文",
+    "extra_links": [
+      {
+        "label": "官方政策解读",
+        "url": "https://www.haizhu.gov.cn/zwgk/zcjd/content/post_10706966.html"
+      }
+    ]
   },
   {
     "city": "福州",
-    "name": "生成式AI服务备案奖励",
-    "amount": "国家级备案每个模型最高 20 万，省级登记 10 万，单企业每年最高 50 万",
-    "condition": "在福州市注册并具有独立法人资格；新通过备案/登记",
-    "source": "https://www.fuzhou.gov.cn/"
+    "name": "模型备案 / 登记奖励",
+    "doc_no": "榕政办规〔2026〕7号",
+    "doc_title": "福州市促进人工智能产业发展若干措施",
+    "issuer": "福州市人民政府办公厅",
+    "amount": "新通过国家网信办生成式AI服务备案：每个模型最高 20 万；省委网信办登记：每个 10 万；单企业每年最高 50 万",
+    "condition": "在福州市注册、具有独立法人资格的企业；模型须为新通过国家网信办备案或省委网信办登记。责任单位：市工信局、市财政局及相关县（市）区人民政府",
+    "valid_from": "2026-06-02",
+    "valid_until": "2028-12-31",
+    "valid_kind": "policy",
+    "valid_note": "原文末段：本措施自印发之日起施行，有效期至2028年12月31日。市级奖补资金由市级财政承担，具体实施细则由各责任单位另行制定",
+    "source": "https://www.fuzhou.gov.cn/zfxxgkzl/szfbmjxsqxxgk/szfbmxxgk/fzsrmzfbgt/zc/xzgfxwj/202606/t20260618_5335893.htm",
+    "source_label": "福州市人民政府 · 行政规范性文件",
+    "extra_links": [
+      {
+        "label": "市政府新闻解读",
+        "url": "https://fuzhou.gov.cn/zgfzzt/sjxw/fzjx/hqzc/202606/t20260624_5337774.htm"
+      }
+    ]
   },
   {
     "city": "珠海",
-    "name": "人工智能备案扶持",
-    "amount": "每个大模型备案最高 25 万，单企业累计 50 万；算法备案每个 2 万",
-    "condition": "注册地在珠海；完成国家网信办备案",
-    "source": "https://www.zhuhai.gov.cn/"
+    "name": "人工智能服务备案奖励",
+    "doc_no": "珠工信〔2026〕52号",
+    "doc_title": "珠海市推动人工智能与机器人产业高质量发展若干措施（修订版）",
+    "issuer": "珠海市工业和信息化局",
+    "amount": "新通过国家网信办生成式AI服务备案的大模型：每个最高 25 万，单企业累计最高 50 万；深度合成/算法备案：每个最高 2 万，单企业累计最高 5 万",
+    "condition": "在珠海市（不含横琴粤澳深度合作区）实际从事生产经营、具有独立承担民事责任能力且信用合规的企业或机构；以当年发布的申请指南为准",
+    "valid_from": "2026-03-27",
+    "valid_until": "2027-12-31",
+    "valid_kind": "policy",
+    "valid_note": "修订版末段：本措施自印发之日起实施，有效期至2027年12月31日。此前规定与本通知不一致的按本通知执行；奖补资金由市级财政承担，最终金额视财政预算安排确定",
+    "source": "https://www.zhuhai.gov.cn/zw/fggw/gfxwj/bmgfxwj/content/post_3890706.html",
+    "source_label": "珠海市人民政府 · 部门规范性文件",
+    "extra_links": [
+      {
+        "label": "官方十问十答（含有效期说明）",
+        "url": "https://www.zhuhai.gov.cn/sjb/zw/zcjd/content/post_3801003.html"
+      }
+    ]
   },
   {
-    "city": "宁波",
-    "name": "省级AI备案免申即享",
-    "amount": "首次通过省级备案的企业「免申即享」，无需提交材料",
-    "condition": "注册地在宁波；首次通过省级生成式AI备案",
-    "source": "https://www.ningbo.gov.cn/"
+    "city": "宁波高新区",
+    "name": "省级大模型 / 算法备案支持（免申即享）",
+    "doc_no": "甬高新工〔2025〕53号",
+    "doc_title": "宁波高新区关于人工智能高质量发展政策资金申报指南",
+    "issuer": "宁波高新区工业和信息化局、宁波高新区财政局",
+    "amount": "首次通过省网信办生成式AI（大模型）上线备案：一次性 20 万；互联网信息服务算法备案：一次性 10 万",
+    "condition": "仅限宁波高新区范围内依法注册并实地生产经营的人工智能企业；须先提交《人工智能企业培育信息表》纳入培育库。该条款按「免申即享」执行，无需提交申报资料",
+    "valid_from": "2025-12-30",
+    "valid_until": "2026-11-30",
+    "valid_kind": "window",
+    "valid_note": "申报指南本身未设固定失效日，申报窗口以区工信局当年发布的申报通知为准。2026 年度第一批申报窗口为 2026-11-19 至 2026-11-30 24:00，逾期不再受理（依据宁波高新区官方发布），当前批次已截止，需等待下一批通知",
+    "source": "https://www.nbhtz.gov.cn/col/col1229026415/art/2026/art_9e7eba53deaf49c8ade4c6a332017562.html",
+    "source_label": "宁波高新区管委会 · 申报指南原文",
+    "extra_links": [
+      {
+        "label": "2026 年第一批申报窗口说明（官方发布）",
+        "url": "http://mp.weixin.qq.com/s?__biz=MjM5OTI0MTUwMQ==&mid=2648224799&idx=1&sn=d177496bcbc1ef2c0e155b830a73b2db&chksm=be85306397148b2acc8f8177b2ad664156a3cb54c448025a7da509070d9217ade5d06cd70cba#rd"
+      }
+    ]
   }
 ]

@@ -9,17 +9,13 @@
   --bg: #f7f8fa; --card: #fff; --ink: #1a1d21; --muted: #5c6470;
   --border: #e3e6ea; --blue: #185fa5; --blue-bg: #e6f1fb;
   --green: #0f6e56; --green-bg: #e1f5ee; --amber: #ba7517; --amber-bg: #faeeda;
-  --purple: #534ab7; --purple-bg: #eeedfe;
+  --purple: #534ab7; --purple-bg: #eeedfe; --red: #b42318; --red-bg: #fdecec;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.6; }
 .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 60px; }
 header h1 { font-size: 24px; margin: 0 0 6px; font-weight: 600; }
 header p { color: var(--muted); margin: 0 0 24px; font-size: 13px; }
-.stats { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
-.stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 20px; min-width: 140px; }
-.stat-value { font-size: 22px; font-weight: 600; color: var(--blue); }
-.stat-label { font-size: 12px; color: var(--muted); }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 20px; }
 .filters { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
 @media (max-width: 720px) { .filters { grid-template-columns: 1fr; } }
@@ -89,21 +85,62 @@ header p { color: var(--muted); margin: 0 0 24px; font-size: 13px; }
 .badge-mobile { background: #f3e8ff; color: #7c3aed; }
 .badge-persona { background: #fce7f3; color: #db2777; }
 .subsidy-hit { font-size: 12px; color: var(--amber); margin-top: 6px; }
+.subsidy-hit a { color: var(--amber); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .empty { text-align: center; color: var(--muted); padding: 40px; }
 #pagination { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 20px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
 #pagination button { padding: 6px 14px; border: 1px solid var(--border); background: var(--card); border-radius: 6px; cursor: pointer; font-size: 13px; font-family: inherit; }
 #pagination button:disabled { opacity: .4; cursor: not-allowed; }
 #pagination input { width: 64px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; text-align: center; }
 
-/* 补贴 */
-.subsidy-intro { font-size: 13px; color: var(--muted); margin: 0 0 18px; }
-.subsidy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-.subsidy-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+/* 补贴：有效期置顶突出 + 官方原文来源 */
+.subsidy-intro { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
+.subsidy-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 10px 14px; margin-bottom: 16px; border: 1px solid var(--border); border-left: 3px solid var(--blue); border-radius: 8px; background: var(--card); font-size: 13px; }
+.subsidy-summary strong { font-weight: 600; }
+.ss-chip { font-size: 12px; padding: 2px 9px; border-radius: 12px; font-weight: 500; }
+.ss-active { background: var(--green-bg); color: var(--green); }
+.ss-soon { background: var(--amber-bg); color: var(--amber); }
+.ss-expired { background: var(--red-bg); color: var(--red); }
+.ss-unknown { background: var(--blue-bg); color: var(--blue); }
+.subsidy-sort-hint { margin-left: auto; font-size: 12px; color: var(--muted); }
+@media (max-width: 640px) { .subsidy-sort-hint { margin-left: 0; width: 100%; } }
+.subsidy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
+.subsidy-card { border: 1px solid var(--border); border-radius: 10px; background: var(--card); overflow: hidden; display: flex; flex-direction: column; }
+.subsidy-card.status-soon { border-color: #e3c37f; }
+.subsidy-card.status-expired { border-color: #eab8b8; }
+.validity { padding: 11px 15px; border-bottom: 1px solid var(--border); background: var(--green-bg); }
+.status-soon .validity { background: var(--amber-bg); }
+.status-expired .validity { background: var(--red-bg); }
+.status-unknown .validity { background: var(--blue-bg); }
+.validity-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.validity-kicker { font-size: 11px; color: var(--muted); }
+.validity-date { font-size: 20px; font-weight: 700; color: var(--green); letter-spacing: .3px; }
+.status-soon .validity-date { color: var(--amber); }
+.status-expired .validity-date { color: var(--red); }
+.status-unknown .validity-date { color: var(--blue); font-size: 15px; }
+.validity-badge { font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 12px; background: rgba(255,255,255,.8); }
+.status-active .validity-badge { color: var(--green); }
+.status-soon .validity-badge { color: var(--amber); }
+.status-expired .validity-badge { color: var(--red); }
+.status-unknown .validity-badge { color: var(--blue); }
+.validity-progress { height: 4px; border-radius: 3px; background: rgba(0,0,0,.08); margin-top: 9px; overflow: hidden; }
+.validity-progress i { display: block; height: 4px; border-radius: 3px; min-width: 2px; }
+.status-active .validity-progress i { background: var(--green); opacity: .6; }
+.status-soon .validity-progress i { background: var(--amber); opacity: .75; }
+.status-expired .validity-progress i { background: var(--red); opacity: .6; }
+.status-unknown .validity-progress i { background: var(--blue); opacity: .45; }
+.validity-note { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.55; }
+.subsidy-body { padding: 14px 16px 16px; flex: 1; display: flex; flex-direction: column; }
+.subsidy-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .subsidy-city { font-size: 12px; color: var(--purple); background: var(--purple-bg); display: inline-block; padding: 2px 8px; border-radius: 10px; }
-.subsidy-name { font-weight: 500; margin: 8px 0 4px; }
-.subsidy-amount { color: var(--amber); font-weight: 500; }
+.subsidy-docno { font-size: 11px; color: var(--muted); }
+.subsidy-name { font-weight: 600; font-size: 15px; margin: 10px 0 4px; }
+.subsidy-amount { color: var(--amber); font-weight: 500; font-size: 13px; }
 .subsidy-cond { font-size: 12px; color: var(--muted); margin-top: 6px; }
-.subsidy-card a { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--blue); text-decoration: none; }
+.subsidy-source { margin-top: auto; padding-top: 12px; border-top: 1px dashed var(--border); }
+.subsidy-issuer { font-size: 11px; color: var(--muted); }
+.subsidy-source a { display: block; margin-top: 6px; font-size: 12px; color: var(--blue); text-decoration: none; }
+.subsidy-source a.primary { font-weight: 600; }
+.subsidy-source a:hover { text-decoration: underline; }
 footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
 </style>
 </head>
@@ -113,12 +150,6 @@ footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border
     <h1>生成式AI备案查询</h1>
     <p>检索网信办备案信息 · 一键跳转企查查等平台查看详情 · 匹配地方补贴政策</p>
   </header>
-
-  <div class="stats">
-    <div class="stat"><div class="stat-value" id="total-count">—</div><div class="stat-label">备案记录总数</div></div>
-    <div class="stat"><div class="stat-value" id="batch-count">—</div><div class="stat-label">收录批次</div></div>
-    <div class="stat"><div class="stat-value" id="data-date">—</div><div class="stat-label">最新备案时间</div></div>
-  </div>
 
   <div class="tabs">
     <button class="tab active" data-tab="search">备案检索</button>
@@ -160,13 +191,14 @@ footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border
   <!-- Tab 2：地方补贴政策 -->
   <div class="tab-panel" id="panel-subsidy">
     <div class="card">
-      <p class="subsidy-intro">以下为公开渠道整理的地方扶持政策，按备案属地做"可能符合"提示，不构成申报结论。具体条件、额度与申报窗口以当地主管部门原文为准。</p>
+      <p class="subsidy-intro">以下政策均链接到政府官网的<strong>具体政策文件页</strong>（不是门户首页），有效期依据原文条款标注。按备案属地做「可能符合」提示，不构成申报结论；申报窗口、材料与最终额度以主管部门当年通知为准。</p>
+      <div class="subsidy-summary" id="subsidy-summary"></div>
       <div class="subsidy-grid" id="subsidy-list"></div>
     </div>
   </div>
 
   <footer>
-    数据来源：国家互联网信息办公室公示公告。备案信息仅供参考，以官方原文为准；补贴匹配为"可能符合"，具体以当地政策为准。
+    数据来源：国家互联网信息办公室公示公告。备案信息仅供参考，以官方原文为准；补贴匹配为「可能符合」，政策有效期与申报窗口以各地官方原文及当年申报通知为准。
     一键跳转不抓取、不转存第三方平台数据。
   </footer>
 </div>

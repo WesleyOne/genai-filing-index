@@ -11,7 +11,7 @@ const PLATFORMS = [
 const SUBSIDY_REGION_MAP = {
   '广州': ['广州海珠'], '广东': ['广州海珠', '珠海'],
   '福州': ['福州'], '福建': ['福州'],
-  '宁波': ['宁波'], '浙江': ['宁波'],
+  '宁波': ['宁波高新区'], '浙江': ['宁波高新区'],
   '上海': [], '北京': [],
 };
 
@@ -37,6 +37,14 @@ const TYPE_LABEL = {
   mobile: '手机端侧', persona: '拟人化互动',
 };
 
+const STATUS_RANK = { soon: 0, active: 1, unknown: 2, expired: 3 };
+const STATUS_CHIP = {
+  active: ['现行有效', 'ss-active'],
+  soon: ['半年内到期', 'ss-soon'],
+  expired: ['已过期 / 已截止', 'ss-expired'],
+  unknown: ['以申报通知为准', 'ss-unknown'],
+};
+
 let filings = [];
 let subsidies = [];
 let filtered = [];
@@ -58,12 +66,6 @@ async function loadData() {
   subsidies = s;
   // 默认按备案时间倒序，最新的排在最前
   filings.sort((a, b) => String(b.filing_date || '').localeCompare(String(a.filing_date || '')));
-
-  document.getElementById('total-count').textContent = filings.length.toLocaleString();
-  document.getElementById('batch-count').textContent =
-    new Set(filings.map(x => x.batch).filter(Boolean)).size;
-  document.getElementById('data-date').textContent =
-    filings.map(x => x.filing_date).filter(Boolean).sort().pop() || '—';
 
   buildRegionOptions();
   document.getElementById('download-excel').href =
@@ -150,19 +152,64 @@ function subsidyMatches(region) {
   return subsidies.filter(s => cities.some(c => (s.city || '').includes(c)));
 }
 
+function parseYmd(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '').trim());
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+// 依据政策原文的有效期 / 申报窗口计算状态，供卡片与检索结果共用
+function subsidyStatus(s) {
+  const from = parseYmd(s.valid_from);
+  const until = parseYmd(s.valid_until);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const isWindow = s.valid_kind === 'window';
+  const kicker = isWindow ? '本批申报截止' : '政策有效期至';
+
+  if (!until) {
+    return { kind: 'unknown', kicker: '无固定有效期', date: '以当年申报通知为准',
+             label: '窗口以当年通知为准', days: null, progress: 0 };
+  }
+  const days = Math.round((until - today) / 86400000);
+  const total = from ? Math.round((until - from) / 86400000) : 0;
+  const elapsed = from ? Math.round((today - from) / 86400000) : 0;
+  const progress = total > 0 ? Math.max(0, Math.min(100, elapsed / total * 100)) : 0;
+  const date = until.getFullYear() + '-' +
+    String(until.getMonth() + 1).padStart(2, '0') + '-' +
+    String(until.getDate()).padStart(2, '0');
+
+  if (days < 0) {
+    return { kind: 'expired', kicker, date,
+             label: isWindow ? '申报窗口已截止' : '政策已过期', days, progress: 100 };
+  }
+  if (days <= 180) {
+    return { kind: 'soon', kicker, date, label: `即将到期 · 仅剩 ${days} 天`, days, progress };
+  }
+  return { kind: 'active', kicker, date, label: `现行有效 · 剩余 ${days} 天`, days, progress };
+}
+
+function safeUrl(u) {
+  const s = String(u || '').trim();
+  return /^https?:\/\//i.test(s) ? s : '#';
+}
+
 function renderRow(r) {
   const q = r.unit || '';
   const links = PLATFORMS.map(p =>
     `<a class="platform-link" href="${p.build(q)}" target="_blank" rel="noopener">${p.name} ↗</a>`
   ).join('');
-  const typeLabel = {
-    filing: '备案', registration: '登记', change: '变更',
-    mobile: '手机端侧', persona: '拟人化互动',
-  }[r.type] || r.type || '—';
+  const typeLabel = TYPE_LABEL[r.type] || r.type || '—';
   const matches = subsidyMatches(r.region);
-  const subsidyHtml = matches.length
-    ? `<div class="subsidy-hit">💰 可能符合 ${matches.length} 项地方补贴政策</div>`
-    : '';
+  const active = matches.filter(s => subsidyStatus(s).kind !== 'expired');
+  const closed = matches.length - active.length;
+  let subsidyHtml = '';
+  if (active.length) {
+    subsidyHtml = `<div class="subsidy-hit">可能符合 <a href="#" data-goto="subsidy">${active.length} 项现行补贴政策</a>` +
+      (closed ? ` · 另有 ${closed} 项申报窗口已截止` : '') + '</div>';
+  } else if (closed) {
+    subsidyHtml = `<div class="subsidy-hit">另有 ${closed} 项地方补贴申报窗口已截止，<a href="#" data-goto="subsidy">查看政策与有效期</a></div>`;
+  }
 
   return `
     <div class="row">
@@ -248,19 +295,63 @@ function escapeHtml(s) {
 
 function renderSubsidyTable() {
   const el = document.getElementById('subsidy-list');
+  const summary = document.getElementById('subsidy-summary');
   if (!subsidies.length) {
     el.innerHTML = '<div class="empty">暂无补贴政策数据</div>';
+    summary.innerHTML = '';
     return;
   }
-  el.innerHTML = subsidies.map(s => `
-    <div class="subsidy-card">
-      <div class="subsidy-city">${escapeHtml(s.city || '')}</div>
-      <div class="subsidy-name">${escapeHtml(s.name || '')}</div>
-      <div class="subsidy-amount">${escapeHtml(s.amount || '')}</div>
-      <div class="subsidy-cond">${escapeHtml(s.condition || '')}</div>
-      <a href="${escapeHtml(s.source || '#')}" target="_blank" rel="noopener">查看原文 ↗</a>
-    </div>
-  `).join('');
+
+  const items = subsidies.map((s, i) => ({ s, i, st: subsidyStatus(s) }));
+  items.sort((a, b) => {
+    const ra = STATUS_RANK[a.st.kind], rb = STATUS_RANK[b.st.kind];
+    if (ra !== rb) return ra - rb;
+    if (a.st.days !== null && b.st.days !== null) return a.st.days - b.st.days;
+    return a.i - b.i;
+  });
+
+  const counts = { active: 0, soon: 0, expired: 0, unknown: 0 };
+  items.forEach(x => counts[x.st.kind]++);
+  const chips = ['active', 'soon', 'expired', 'unknown']
+    .filter(k => counts[k])
+    .map(k => `<span class="ss-chip ${STATUS_CHIP[k][1]}">${STATUS_CHIP[k][0]} ${counts[k]}</span>`)
+    .join('');
+  summary.innerHTML = `<strong>共 ${items.length} 项政策</strong>${chips}` +
+    `<span class="subsidy-sort-hint">有效期依据官方原文 · 按到期日由近到远排序</span>`;
+
+  el.innerHTML = items.map(({ s, st }) => {
+    const extras = (s.extra_links || []).map(x =>
+      `<a href="${escapeHtml(safeUrl(x.url))}" target="_blank" rel="noopener">${escapeHtml(x.label)} ↗</a>`
+    ).join('');
+    const docLine = s.doc_no ? `<span class="subsidy-docno">${escapeHtml(s.doc_no)}</span>` : '';
+    return `
+      <div class="subsidy-card status-${st.kind}">
+        <div class="validity">
+          <div class="validity-top">
+            <div>
+              <div class="validity-kicker">${escapeHtml(st.kicker)}</div>
+              <div class="validity-date">${escapeHtml(st.date)}</div>
+            </div>
+            <span class="validity-badge">${escapeHtml(st.label)}</span>
+          </div>
+          <div class="validity-progress" title="政策期已过 ${st.progress.toFixed(0)}%"><i style="width:${st.progress.toFixed(1)}%"></i></div>
+          <div class="validity-note">${escapeHtml(s.valid_note || '')}</div>
+        </div>
+        <div class="subsidy-body">
+          <div class="subsidy-head"><span class="subsidy-city">${escapeHtml(s.city || '')}</span>${docLine}</div>
+          <div class="subsidy-name">${escapeHtml(s.name || '')}</div>
+          <div class="subsidy-amount">${escapeHtml(s.amount || '')}</div>
+          <div class="subsidy-cond">${escapeHtml(s.condition || '')}</div>
+          <div class="subsidy-source">
+            <div class="subsidy-issuer">发布机构：${escapeHtml(s.issuer || '—')}</div>
+            <a class="primary" href="${escapeHtml(safeUrl(s.source))}" target="_blank" rel="noopener">官方原文：${escapeHtml(s.doc_title || s.name || '')} ↗</a>
+            <div class="subsidy-issuer" style="margin-top:4px">来源页面：${escapeHtml(s.source_label || '政府官网政策文件页')}</div>
+            ${extras}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function switchTab(name) {
@@ -306,6 +397,15 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('q-keyword').value = a.dataset.unit;
     applyFilter();
     document.getElementById('panel-search').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // 结果行里的补贴提示可一键切到补贴 Tab
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-goto]');
+    if (!a) return;
+    e.preventDefault();
+    switchTab(a.dataset.goto);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   document.querySelectorAll('.tab').forEach(b =>
