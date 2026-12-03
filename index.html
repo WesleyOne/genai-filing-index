@@ -24,8 +24,40 @@ header p { color: var(--muted); margin: 0 0 24px; font-size: 13px; }
 .filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
 @media (max-width: 720px) { .filters { grid-template-columns: 1fr; } }
 .filters label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-.filters input, .filters select { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; }
+.filters input, .filters select { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; background: var(--card); }
 .filters input:focus, .filters select:focus { outline: 2px solid var(--blue-bg); border-color: var(--blue); }
+
+/* 标签页 */
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+.tab { padding: 10px 22px; border: none; background: transparent; color: var(--muted); font-size: 14px; font-family: inherit; cursor: pointer; border-bottom: 2px solid transparent; }
+.tab:hover { color: var(--blue); }
+.tab.active { color: var(--blue); font-weight: 600; border-bottom-color: var(--blue); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* 工具栏 */
+.toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.toolbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.toolbar select { padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; background: var(--card); }
+.btn { display: inline-block; padding: 8px 16px; border-radius: 8px; font-size: 13px; text-decoration: none; cursor: pointer; font-family: inherit; border: 1px solid var(--border); }
+.btn-primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+.btn-primary:hover { opacity: .9; }
+
+/* Top10 榜单 */
+.card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.card-head h2 { font-size: 16px; margin: 0; font-weight: 600; }
+.card-head span { font-size: 12px; color: var(--muted); }
+.top-list { display: flex; flex-direction: column; gap: 9px; }
+.top-item { display: grid; grid-template-columns: 22px minmax(0, 1fr) 150px 44px; align-items: center; gap: 10px; font-size: 13px; }
+.top-rank { color: var(--muted); font-size: 12px; text-align: center; }
+.top-rank.gold { color: var(--amber); font-weight: 700; }
+.top-unit { color: var(--blue); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-unit:hover { text-decoration: underline; }
+.top-bar { background: #eef1f5; border-radius: 4px; height: 9px; overflow: hidden; }
+.top-bar-fill { background: var(--blue); height: 9px; border-radius: 4px; min-width: 3px; }
+.top-count { text-align: right; font-weight: 600; color: var(--ink); }
+@media (max-width: 720px) { .top-item { grid-template-columns: 20px minmax(0, 1fr) 44px; } .top-bar { display: none; } }
+
 .result-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
 .row { display: flex; gap: 16px; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
 .row:last-child { border-bottom: none; }
@@ -40,14 +72,17 @@ header p { color: var(--muted); margin: 0 0 24px; font-size: 13px; }
 .badge-filing { background: var(--blue-bg); color: var(--blue); }
 .badge-registration { background: var(--green-bg); color: var(--green); }
 .badge-change { background: var(--amber-bg); color: var(--amber); }
-.badge-mobile { background: var(--purple-bg, #f3e8ff); color: var(--purple, #7c3aed); }
-.badge-persona { background: var(--pink-bg, #fce7f3); color: var(--pink, #db2777); }
+.badge-mobile { background: #f3e8ff; color: #7c3aed; }
+.badge-persona { background: #fce7f3; color: #db2777; }
 .subsidy-hit { font-size: 12px; color: var(--amber); margin-top: 6px; }
 .empty { text-align: center; color: var(--muted); padding: 40px; }
-#pagination { display: flex; gap: 12px; justify-content: center; align-items: center; margin-top: 20px; font-size: 13px; color: var(--muted); }
-#pagination button { padding: 6px 14px; border: 1px solid var(--border); background: var(--card); border-radius: 6px; cursor: pointer; font-size: 13px; }
+#pagination { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 20px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+#pagination button { padding: 6px 14px; border: 1px solid var(--border); background: var(--card); border-radius: 6px; cursor: pointer; font-size: 13px; font-family: inherit; }
 #pagination button:disabled { opacity: .4; cursor: not-allowed; }
-h2 { font-size: 17px; margin: 32px 0 14px; }
+#pagination input { width: 64px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; text-align: center; }
+
+/* 补贴 */
+.subsidy-intro { font-size: 13px; color: var(--muted); margin: 0 0 18px; }
 .subsidy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .subsidy-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .subsidy-city { font-size: 12px; color: var(--purple); background: var(--purple-bg); display: inline-block; padding: 2px 8px; border-radius: 10px; }
@@ -71,24 +106,51 @@ footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border
     <div class="stat"><div class="stat-value" id="data-date">—</div><div class="stat-label">最新备案时间</div></div>
   </div>
 
-  <div class="card">
-    <div class="filters">
-      <div><label>关键词（模型名 / 企业名 / 备案号）</label><input id="q-keyword" placeholder="例如：大模型、科技有限公司"></div>
-      <div><label>属地</label><input id="q-region" placeholder="例如：上海、浙江"></div>
-      <div><label>类型</label>
-        <select id="q-type"><option value="">全部</option><option value="filing">备案</option><option value="registration">登记</option><option value="mobile">手机端侧</option><option value="persona">拟人化互动</option><option value="change">变更</option></select>
+  <div class="tabs">
+    <button class="tab active" data-tab="search">备案检索</button>
+    <button class="tab" data-tab="subsidy">地方补贴政策</button>
+  </div>
+
+  <!-- Tab 1：备案检索 -->
+  <div class="tab-panel active" id="panel-search">
+    <div class="card">
+      <div class="filters">
+        <div><label>关键词（模型名 / 企业名 / 备案号）</label><input id="q-keyword" placeholder="例如：大模型、科技有限公司"></div>
+        <div><label>属地</label><select id="q-region"><option value="">全部属地</option></select></div>
+        <div><label>类型</label>
+          <select id="q-type"><option value="">全部</option><option value="filing">备案</option><option value="registration">登记</option><option value="mobile">手机端侧</option><option value="persona">拟人化互动</option><option value="change">变更</option></select>
+        </div>
       </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <label for="page-size">每页显示</label>
+        <select id="page-size"><option value="10">10 条</option><option value="20">20 条</option><option value="100">100 条</option></select>
+        <span id="page-size-hint">默认 10 条</span>
+      </div>
+      <a id="download-excel" class="btn btn-primary" href="#" download="生成式AI备案信息.xlsx">↓ 下载 Excel 数据附件</a>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>备案单位模型数 Top 10</h2><span id="top10-hint">按当前筛选结果统计 · 点击单位名可筛选</span></div>
+      <div class="top-list" id="top10-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="result-head"><span>找到 <strong id="result-count">—</strong> 条记录</span><span>点击右侧链接在第三方平台查看企业详情</span></div>
+      <div id="results"><div class="empty">加载中...</div></div>
+      <div id="pagination"></div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="result-head"><span>找到 <strong id="result-count">—</strong> 条记录</span><span>点击右侧链接在第三方平台查看企业详情</span></div>
-    <div id="results"><div class="empty">加载中...</div></div>
-    <div id="pagination"></div>
+  <!-- Tab 2：地方补贴政策 -->
+  <div class="tab-panel" id="panel-subsidy">
+    <div class="card">
+      <p class="subsidy-intro">以下为公开渠道整理的地方扶持政策，按备案属地做"可能符合"提示，不构成申报结论。具体条件、额度与申报窗口以当地主管部门原文为准。</p>
+      <div class="subsidy-grid" id="subsidy-list"></div>
+    </div>
   </div>
-
-  <h2>地方补贴政策</h2>
-  <div class="subsidy-grid" id="subsidy-list"></div>
 
   <footer>
     数据来源：国家互联网信息办公室公示公告。备案信息仅供参考，以官方原文为准；补贴匹配为"可能符合"，具体以当地政策为准。

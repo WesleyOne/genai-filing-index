@@ -77,6 +77,15 @@ python3 scripts/workflow.py publish
 单独阶段：`fetch | build | finalize | validate | publish | status`。
 常用参数：`fetch --dry-run`、`fetch --all`、`publish --dry-run`、`finish --skip-validate`。
 
+## 页面功能
+
+- **两个标签页**：备案检索 / 地方补贴政策（补贴独立成 Tab）
+- **属地下拉**：选项从数据动态生成并带记录数；早期 PDF 折行造成的属地残片（如「族自治」「吾尔自」）在展示与筛选时归一化为完整名称
+- **分页**：默认每页 10 条，可切 20 / 100 条，支持页码跳转
+- **下载 Excel 数据附件**：直接下载仓库内的 Excel 终稿（含复核记录、批次清单、校验报告）
+- **备案单位模型数 Top 10**：按当前筛选结果动态统计，点击单位名可直接筛选该单位
+- 一键跳转企查查 / 天眼查 / 爱企查 / 启信宝
+
 ## Excel 终稿说明
 
 | 工作表 | 内容 |
