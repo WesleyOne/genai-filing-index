@@ -29,13 +29,21 @@ const TYPE_LABEL = {
   mobile: '手机端侧', persona: '拟人化互动',
 };
 
-const STATUS_RANK = { soon: 0, active: 1, unknown: 2, expired: 3 };
+const STATUS_RANK = { soon: 0, active: 1, ongoing: 2, unknown: 2, expired: 3 };
 const STATUS_CHIP = {
   active: ['现行有效', 'ss-active'],
   soon: ['半年内到期', 'ss-soon'],
   expired: ['已过期 / 已截止', 'ss-expired'],
+  ongoing: ['长期施行', 'ss-unknown'],
   unknown: ['以申报通知为准', 'ss-unknown'],
 };
+
+// 补贴按地区分组：浙江杭州专题置顶，其余单独一组
+const SUBSIDY_GROUPS = [
+  { key: 'all', label: '全部地区' },
+  { key: '浙江杭州', label: '浙江 · 杭州专题' },
+  { key: '其他地区', label: '其他地区' },
+];
 
 let filings = [];
 let subsidies = [];
@@ -43,6 +51,7 @@ let filtered = [];
 let currentPage = 1;
 let pageSize = 10;
 let currentType = '';
+let subsidyGroup = 'all';
 
 function normalizeRegion(raw) {
   const s = String(raw || '').trim();
@@ -128,6 +137,10 @@ function renderTypeSwitch() {
     btn.querySelector('.type-pct').textContent = `占 ${pct}%`;
     btn.querySelector('.type-bar i').style.width = pct + '%';
   });
+  // 选中「已备案 / 已登记」时，高亮对应的精简说明栏
+  document.querySelectorAll('#type-explain .explain-col').forEach(col => {
+    col.classList.toggle('active', col.dataset.explain === currentType);
+  });
 }
 
 function applyFilter() {
@@ -143,6 +156,12 @@ function parseYmd(s) {
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 
+function formatYmd(d) {
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
 // 依据政策原文的有效期 / 申报窗口计算状态，供补贴卡片使用
 function subsidyStatus(s) {
   const from = parseYmd(s.valid_from);
@@ -153,16 +172,20 @@ function subsidyStatus(s) {
   const kicker = isWindow ? '本批申报截止' : '政策有效期至';
 
   if (!until) {
-    return { kind: 'unknown', kicker: '无固定有效期', date: '以当年申报通知为准',
-             label: '窗口以当年通知为准', days: null, progress: 0 };
+    // 无固定失效日：长期施行的政策显示施行起始日；申报窗口类提示等下一批通知
+    if (isWindow || s.valid_kind === 'window') {
+      return { kind: 'unknown', kicker: '本批申报截止', date: '以当年申报通知为准',
+               label: '窗口以当年通知为准', days: null, progress: 0 };
+    }
+    return { kind: 'ongoing', kicker: '施行起始',
+             date: from ? formatYmd(from) : '见政策原文',
+             label: '长期施行 · 无固定失效日', days: null, progress: 0 };
   }
   const days = Math.round((until - today) / 86400000);
   const total = from ? Math.round((until - from) / 86400000) : 0;
   const elapsed = from ? Math.round((today - from) / 86400000) : 0;
   const progress = total > 0 ? Math.max(0, Math.min(100, elapsed / total * 100)) : 0;
-  const date = until.getFullYear() + '-' +
-    String(until.getMonth() + 1).padStart(2, '0') + '-' +
-    String(until.getDate()).padStart(2, '0');
+  const date = formatYmd(until);
 
   if (days < 0) {
     return { kind: 'expired', kicker, date,
@@ -272,62 +295,95 @@ function escapeHtml(s) {
   }[c]));
 }
 
+function groupOf(s) {
+  return s.group === '浙江杭州' ? '浙江杭州' : '其他地区';
+}
+
+function renderSubsidyCard(s, st, focus) {
+  const extras = (s.extra_links || []).map(x =>
+    `<a href="${escapeHtml(safeUrl(x.url))}" target="_blank" rel="noopener">${escapeHtml(x.label)} ↗</a>`
+  ).join('');
+  const docLine = s.doc_no ? `<span class="subsidy-docno">${escapeHtml(s.doc_no)}</span>` : '';
+  const focusBadge = focus ? '<span class="subsidy-focus-badge">重点地区</span>' : '';
+  return `
+    <div class="subsidy-card status-${st.kind}">
+      <div class="validity">
+        <div class="validity-top">
+          <div>
+            <div class="validity-kicker">${escapeHtml(st.kicker)}</div>
+            <div class="validity-date">${escapeHtml(st.date)}</div>
+          </div>
+          <span class="validity-badge">${escapeHtml(st.label)}</span>
+        </div>
+        <div class="validity-progress" title="政策期已过 ${st.progress.toFixed(0)}%"><i style="width:${st.progress.toFixed(1)}%"></i></div>
+        <div class="validity-note">${escapeHtml(s.valid_note || '')}</div>
+      </div>
+      <div class="subsidy-body">
+        <div class="subsidy-head"><span class="subsidy-city">${escapeHtml(s.city || '')}</span>${docLine}${focusBadge}</div>
+        <div class="subsidy-name">${escapeHtml(s.name || '')}</div>
+        <div class="subsidy-amount">${escapeHtml(s.amount || '')}</div>
+        <div class="subsidy-cond">${escapeHtml(s.condition || '')}</div>
+        <div class="subsidy-source">
+          <div class="subsidy-issuer">发布机构：${escapeHtml(s.issuer || '—')}</div>
+          <a class="primary" href="${escapeHtml(safeUrl(s.source))}" target="_blank" rel="noopener">官方原文：${escapeHtml(s.doc_title || s.name || '')} ↗</a>
+          <div class="subsidy-issuer" style="margin-top:4px">来源页面：${escapeHtml(s.source_label || '政府官网政策文件页')}</div>
+          ${extras}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderSubsidyTable() {
   const el = document.getElementById('subsidy-list');
   const summary = document.getElementById('subsidy-summary');
+  const filter = document.getElementById('region-filter');
   if (!subsidies.length) {
     el.innerHTML = '<div class="empty">暂无补贴政策数据</div>';
     summary.innerHTML = '';
+    filter.innerHTML = '';
     return;
   }
 
-  const items = subsidies.map((s, i) => ({ s, i, st: subsidyStatus(s) }));
-  items.sort((a, b) => {
-    const ra = STATUS_RANK[a.st.kind], rb = STATUS_RANK[b.st.kind];
-    if (ra !== rb) return ra - rb;
-    if (a.st.days !== null && b.st.days !== null) return a.st.days - b.st.days;
-    return a.i - b.i;
-  });
-
-  const counts = { active: 0, soon: 0, expired: 0, unknown: 0 };
-  items.forEach(x => counts[x.st.kind]++);
-  const chips = ['active', 'soon', 'expired', 'unknown']
+  const all = subsidies.map((s, i) => ({ s, i, st: subsidyStatus(s), g: groupOf(s) }));
+  const counts = { active: 0, soon: 0, ongoing: 0, unknown: 0, expired: 0 };
+  all.forEach(x => counts[x.st.kind]++);
+  const chips = ['active', 'soon', 'ongoing', 'unknown', 'expired']
     .filter(k => counts[k])
     .map(k => `<span class="ss-chip ${STATUS_CHIP[k][1]}">${STATUS_CHIP[k][0]} ${counts[k]}</span>`)
     .join('');
-  summary.innerHTML = `<strong>共 ${items.length} 项政策</strong>${chips}` +
-    `<span class="subsidy-sort-hint">有效期依据官方原文 · 按到期日由近到远排序</span>`;
+  const focusN = all.filter(x => x.g === '浙江杭州').length;
+  summary.innerHTML = `<strong>共 ${all.length} 项政策</strong>` +
+    `<span class="ss-chip ss-unknown">浙江杭州 ${focusN} 项</span>${chips}` +
+    `<span class="subsidy-sort-hint">有效期依据官方原文 · 组内按到期日由近到远排序</span>`;
 
-  el.innerHTML = items.map(({ s, st }) => {
-    const extras = (s.extra_links || []).map(x =>
-      `<a href="${escapeHtml(safeUrl(x.url))}" target="_blank" rel="noopener">${escapeHtml(x.label)} ↗</a>`
-    ).join('');
-    const docLine = s.doc_no ? `<span class="subsidy-docno">${escapeHtml(s.doc_no)}</span>` : '';
+  filter.innerHTML = SUBSIDY_GROUPS.map(d => {
+    const n = d.key === 'all' ? all.length : all.filter(x => x.g === d.key).length;
+    return `<button class="region-btn${subsidyGroup === d.key ? ' active' : ''}" data-group="${d.key}">${escapeHtml(d.label)} (${n})</button>`;
+  }).join('');
+
+  const sections = [
+    { key: '浙江杭州', title: '浙江 · 杭州专题', desc: '重点检索：省级 / 杭州市 / 杭州区县三级政策', focus: true },
+    { key: '其他地区', title: '其他地区', desc: '', focus: false },
+  ].filter(sec => subsidyGroup === 'all' || subsidyGroup === sec.key);
+
+  el.innerHTML = sections.map(sec => {
+    const items = all.filter(x => x.g === sec.key).slice().sort((a, b) => {
+      const ra = STATUS_RANK[a.st.kind], rb = STATUS_RANK[b.st.kind];
+      if (ra !== rb) return ra - rb;
+      if (a.st.days !== null && b.st.days !== null) return a.st.days - b.st.days;
+      return a.i - b.i;
+    });
+    if (!items.length) return '';
     return `
-      <div class="subsidy-card status-${st.kind}">
-        <div class="validity">
-          <div class="validity-top">
-            <div>
-              <div class="validity-kicker">${escapeHtml(st.kicker)}</div>
-              <div class="validity-date">${escapeHtml(st.date)}</div>
-            </div>
-            <span class="validity-badge">${escapeHtml(st.label)}</span>
-          </div>
-          <div class="validity-progress" title="政策期已过 ${st.progress.toFixed(0)}%"><i style="width:${st.progress.toFixed(1)}%"></i></div>
-          <div class="validity-note">${escapeHtml(s.valid_note || '')}</div>
+      <div class="subsidy-section${sec.focus ? ' focus' : ''}">
+        <div class="subsidy-section-head">
+          <h3>${escapeHtml(sec.title)}</h3>
+          <span class="sec-count">${items.length} 项</span>
+          ${sec.focus ? '<span class="subsidy-focus-badge">置顶重点</span>' : ''}
+          ${sec.desc ? `<span class="sec-desc">${escapeHtml(sec.desc)}</span>` : ''}
         </div>
-        <div class="subsidy-body">
-          <div class="subsidy-head"><span class="subsidy-city">${escapeHtml(s.city || '')}</span>${docLine}</div>
-          <div class="subsidy-name">${escapeHtml(s.name || '')}</div>
-          <div class="subsidy-amount">${escapeHtml(s.amount || '')}</div>
-          <div class="subsidy-cond">${escapeHtml(s.condition || '')}</div>
-          <div class="subsidy-source">
-            <div class="subsidy-issuer">发布机构：${escapeHtml(s.issuer || '—')}</div>
-            <a class="primary" href="${escapeHtml(safeUrl(s.source))}" target="_blank" rel="noopener">官方原文：${escapeHtml(s.doc_title || s.name || '')} ↗</a>
-            <div class="subsidy-issuer" style="margin-top:4px">来源页面：${escapeHtml(s.source_label || '政府官网政策文件页')}</div>
-            ${extras}
-          </div>
-        </div>
+        <div class="subsidy-grid">${items.map(x => renderSubsidyCard(x.s, x.st, sec.focus)).join('')}</div>
       </div>
     `;
   }).join('');
@@ -383,6 +439,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     applyFilter();
     document.getElementById('panel-search').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // 补贴地区筛选（浙江杭州专题 / 其他地区 / 全部）
+  document.getElementById('region-filter').addEventListener('click', e => {
+    const btn = e.target.closest('.region-btn');
+    if (!btn) return;
+    subsidyGroup = btn.dataset.group;
+    renderSubsidyTable();
   });
 
   document.querySelectorAll('.tab').forEach(b =>
