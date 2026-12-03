@@ -7,14 +7,6 @@ const PLATFORMS = [
   { name: '启信宝', build: (q) => `https://www.qixin.com/search?key=${encodeURIComponent(q)}` },
 ];
 
-// 属地 → 可匹配补贴的城市（基于已知地方政策）
-const SUBSIDY_REGION_MAP = {
-  '广州': ['广州海珠'], '广东': ['广州海珠', '珠海'],
-  '福州': ['福州'], '福建': ['福州'],
-  '宁波': ['宁波高新区'], '浙江': ['宁波高新区'],
-  '上海': [], '北京': [],
-};
-
 // 早期 PDF 折行造成的属地残片，前端展示与筛选时归一化为完整名称
 const REGION_ALIASES = {
   '族自治': '广西壮族自治区',
@@ -145,20 +137,13 @@ function applyFilter() {
   render();
 }
 
-function subsidyMatches(region) {
-  const key = normalizeRegion(region).replace(/[省市自治区]/g, '').slice(0, 2);
-  const cities = SUBSIDY_REGION_MAP[key] || [];
-  if (!cities.length) return [];
-  return subsidies.filter(s => cities.some(c => (s.city || '').includes(c)));
-}
-
 function parseYmd(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '').trim());
   if (!m) return null;
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 
-// 依据政策原文的有效期 / 申报窗口计算状态，供卡片与检索结果共用
+// 依据政策原文的有效期 / 申报窗口计算状态，供补贴卡片使用
 function subsidyStatus(s) {
   const from = parseYmd(s.valid_from);
   const until = parseYmd(s.valid_until);
@@ -194,63 +179,53 @@ function safeUrl(u) {
   return /^https?:\/\//i.test(s) ? s : '#';
 }
 
+// 可点击的搜索链接：region 走属地下拉，keyword 走关键词框
+function searchLink(value, mode, cls) {
+  const v = String(value || '').trim();
+  if (!v) return '—';
+  return `<a class="meta-link${cls ? ' ' + cls : ''}" href="#" data-search="${mode}" ` +
+    `data-value="${escapeHtml(v)}" title="点击搜索：${escapeHtml(v)}">${escapeHtml(v)}</a>`;
+}
+
+// 备案变更的单位形如「新公司(原为旧公司)」，拆成两个可独立搜索的公司名。
+// 兼容全角/半角括号，并去掉尾部右括号。
+function unitParts(unit) {
+  const s = String(unit || '').trim();
+  const i = s.indexOf('原为');
+  if (i < 0) return [s];
+  const left = s.slice(0, i).replace(/[\(（]\s*$/, '').trim();
+  const right = s.slice(i + '原为'.length).replace(/[\)）]\s*$/, '').trim();
+  return [left, right].filter(Boolean);
+}
+
+function unitHtml(unit) {
+  const parts = unitParts(unit);
+  if (parts.length < 2) return searchLink(parts[0], 'keyword');
+  return searchLink(parts[0], 'keyword') +
+    `<span class="unit-orig">（原为 ${searchLink(parts[1], 'keyword')}）</span>`;
+}
+
 function renderRow(r) {
   const q = r.unit || '';
   const links = PLATFORMS.map(p =>
     `<a class="platform-link" href="${p.build(q)}" target="_blank" rel="noopener">${p.name} ↗</a>`
   ).join('');
   const typeLabel = TYPE_LABEL[r.type] || r.type || '—';
-  const matches = subsidyMatches(r.region);
-  const active = matches.filter(s => subsidyStatus(s).kind !== 'expired');
-  const closed = matches.length - active.length;
-  let subsidyHtml = '';
-  if (active.length) {
-    subsidyHtml = `<div class="subsidy-hit">可能符合 <a href="#" data-goto="subsidy">${active.length} 项现行补贴政策</a>` +
-      (closed ? ` · 另有 ${closed} 项申报窗口已截止` : '') + '</div>';
-  } else if (closed) {
-    subsidyHtml = `<div class="subsidy-hit">另有 ${closed} 项地方补贴申报窗口已截止，<a href="#" data-goto="subsidy">查看政策与有效期</a></div>`;
-  }
 
   return `
     <div class="row">
       <div class="row-main">
         <div class="row-title">${escapeHtml(r.model || '（未命名模型）')} <span class="badge badge-${r.type || 'filing'}">${typeLabel}</span></div>
         <div class="row-meta">
-          <span>属地：${escapeHtml(normalizeRegion(r.region) || '—')}</span>
-          <span>备案单位：${escapeHtml(r.unit || '—')}</span>
-          <span>备案号：<code>${escapeHtml(r.filing_no || '—')}</code></span>
+          <span>属地：${searchLink(normalizeRegion(r.region), 'region')}</span>
+          <span>备案单位：${unitHtml(r.unit)}</span>
+          <span>备案号：${searchLink(r.filing_no, 'keyword', 'mono')}</span>
           <span>时间：${escapeHtml(r.filing_date || '—')}</span>
         </div>
-        ${subsidyHtml}
       </div>
       <div class="row-links">${links}</div>
     </div>
   `;
-}
-
-function renderTop10() {
-  const counts = new Map();
-  filtered.forEach(r => {
-    const u = (r.unit || '').trim();
-    if (u) counts.set(u, (counts.get(u) || 0) + 1);
-  });
-  const top = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
-    .slice(0, 10);
-  const max = top.length ? top[0][1] : 1;
-  const el = document.getElementById('top10-list');
-  if (!top.length) {
-    el.innerHTML = '<div class="empty" style="padding:16px">当前筛选下暂无备案单位</div>';
-    return;
-  }
-  el.innerHTML = top.map(([unit, n], i) => `
-    <div class="top-item">
-      <div class="top-rank ${i < 3 ? 'gold' : ''}">${i + 1}</div>
-      <a class="top-unit" href="#" data-unit="${escapeHtml(unit)}" title="${escapeHtml(unit)}">${escapeHtml(unit)}</a>
-      <div class="top-bar"><div class="top-bar-fill" style="width:${(n / max * 100).toFixed(1)}%"></div></div>
-      <div class="top-count">${n}</div>
-    </div>
-  `).join('');
 }
 
 function render() {
@@ -264,7 +239,6 @@ function render() {
   if (!pageRows.length) {
     container.innerHTML = '<div class="empty">没有匹配的记录。试试调整筛选条件。</div>';
     document.getElementById('pagination').innerHTML = '';
-    renderTop10();
     return;
   }
   container.innerHTML = pageRows.map(renderRow).join('');
@@ -275,8 +249,13 @@ function render() {
     <span>跳至</span>
     <input id="page-jump" type="number" min="1" max="${totalPages}" value="${currentPage}" aria-label="跳至页码">
     <span>页</span>
+    <span class="page-size-wrap">
+      <label for="page-size">每页显示</label>
+      <select id="page-size" aria-label="每页显示条数">
+        ${[10, 20, 100].map(n => `<option value="${n}" ${n === pageSize ? 'selected' : ''}>${n} 条</option>`).join('')}
+      </select>
+    </span>
   `;
-  renderTop10();
 }
 
 function gotoPage(p) {
@@ -370,42 +349,40 @@ document.addEventListener('DOMContentLoaded', () => {
     applyFilter();
   });
 
-  document.getElementById('page-size').addEventListener('change', e => {
-    pageSize = Number(e.target.value) || 10;
-    document.getElementById('page-size-hint').textContent =
-      pageSize === 10 ? '默认 10 条' : `当前每页 ${pageSize} 条`;
-    currentPage = 1;
-    render();
-  });
-
+  // 分页区：翻页、跳页、每页显示条数（元素每次 render 都会重建，故用事件委托）
   document.getElementById('pagination').addEventListener('click', e => {
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
     gotoPage(currentPage + (btn.dataset.act === 'next' ? 1 : -1));
   });
   document.getElementById('pagination').addEventListener('change', e => {
-    if (e.target.id === 'page-jump') gotoPage(Number(e.target.value));
+    if (e.target.id === 'page-jump') {
+      gotoPage(Number(e.target.value));
+    } else if (e.target.id === 'page-size') {
+      pageSize = Number(e.target.value) || 10;
+      currentPage = 1;
+      render();
+    }
   });
   document.getElementById('pagination').addEventListener('keydown', e => {
     if (e.target.id === 'page-jump' && e.key === 'Enter') gotoPage(Number(e.target.value));
   });
 
-  document.getElementById('top10-list').addEventListener('click', e => {
-    const a = e.target.closest('.top-unit');
+  // 列表字段点击即搜索：属地设置下拉，单位 / 备案号填入关键词框
+  document.getElementById('results').addEventListener('click', e => {
+    const a = e.target.closest('a.meta-link[data-search]');
     if (!a) return;
     e.preventDefault();
-    document.getElementById('q-keyword').value = a.dataset.unit;
+    const val = a.dataset.value;
+    if (a.dataset.search === 'region') {
+      const sel = document.getElementById('q-region');
+      const exists = [...sel.options].some(o => o.value === val);
+      sel.value = exists ? val : '';
+    } else {
+      document.getElementById('q-keyword').value = val;
+    }
     applyFilter();
     document.getElementById('panel-search').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-
-  // 结果行里的补贴提示可一键切到补贴 Tab
-  document.addEventListener('click', e => {
-    const a = e.target.closest('[data-goto]');
-    if (!a) return;
-    e.preventDefault();
-    switchTab(a.dataset.goto);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   document.querySelectorAll('.tab').forEach(b =>
