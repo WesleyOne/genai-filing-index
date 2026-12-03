@@ -206,6 +206,28 @@ def extract_row(chars, anchor_y, bounds, tolerance=9, all_anchors=None):
     return row
 
 
+NO_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9\-]*-\d{8,}(?:S\d+)?$")
+
+
+def repair_number_segments(no):
+    """修复 PDF 折行造成的备案编号片段乱序。
+
+    坐标解析按 y 从上到下拼接编号字符，而超长编号的数字段常被排到
+    主体上方一行，结果拼成「202604130085ZheJiang-AnQiDaMoXing-」
+    或「WuShuZhiDiZuo-202607090170Shanghai-ShangHaiShiZheng」。
+    片段本身完整，只是顺序颠倒：把数字段移到末尾、其余片段按
+    「后段 + 前段」拼回即可得到官方编号。确定性规则，不靠 AI。
+    """
+    if NO_PATTERN.match(no):
+        return no
+    parts = re.split(r"(\d{8,}(?:S\d+)?)", no)
+    if len(parts) != 3:
+        return no
+    pre, digits, post = parts
+    candidate = (post + pre).strip("-") + "-" + digits
+    return candidate if NO_PATTERN.match(candidate) else no
+
+
 def clean_record(row):
     """清洗字段：去空格、修复折行错位的连字符、归一化日期。"""
     out = {}
@@ -245,7 +267,58 @@ def clean_record(row):
         out["filing_date"] = f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
     else:
         out["filing_date"] = date
+
+    # 最后统一重排编号片段（前面几条规则可能把数字段追加到编号末尾）
+    out["filing_no"] = repair_number_segments(out.get("filing_no", ""))
     return out
+
+
+# 章节标题 → 表格类型。顺序不能改：
+# 「已备案变更信息」「已登记信息」「手机端侧」「拟人化互动」都比
+# 通用的「已备案信息」更具体，必须先命中。
+SECTION_TITLE_MARKERS = [
+    ("备案变更信息", "change"),
+    ("已登记信息", "registration"),
+    ("手机端侧", "mobile"),
+    ("拟人化互动", "persona"),
+    ("已备案信息", "filing"),
+]
+
+
+def page_text(chars):
+    return "".join(t for y, x, t in chars)
+
+
+def detect_section_from_title(chars):
+    """由章节标题判定类型；无标题的续页返回 None，保持上一节类型。
+
+    2025-06 起官方把「已登记信息」的表头改成了与备案表完全相同的列名
+    （序号/属地/大模型名称/备案单位/备案编号/备案时间），旧版靠
+    「登记单位 / 应用/功能名称」判断类型的方式因此失效，会把登记记录
+    全部误标成备案。章节标题始终存在且写法稳定，故以标题为准。
+    """
+    txt = page_text(chars)
+    for marker, section in SECTION_TITLE_MARKERS:
+        if marker in txt:
+            return section
+    return None
+
+
+def detect_section_from_header_text(chars):
+    """早期批次（2024-04 ~ 2025-03）没有章节标题，只能靠表头列名判断。"""
+    txt = page_text(chars)
+    if "变更时间" in txt:
+        return "change"
+    if any(k in txt for k in ("应用/功能名称", "登记单位", "上线编号", "登记时间")):
+        return "registration"
+    if "手机端侧" in txt:
+        return "mobile"
+    if "拟人化" in txt:
+        return "persona"
+    if any(k in txt for k in ("备案单位", "备案编号", "备案号",
+                              "大模型名称", "模型名称", "大模型")):
+        return "filing"
+    return None
 
 
 def parse_pdf(path):
@@ -255,24 +328,21 @@ def parse_pdf(path):
     seq_x = None
     section = "filing"
 
-    for page in reader.pages:
-        chars = extract_chars(page)
+    pages_chars = [extract_chars(p) for p in reader.pages]
+    # 新版 PDF 有章节标题，一律以标题为准；只有全篇都没有标题的老版
+    # PDF 才退回「按表头列名」判断，避免续页表头把类型重置错。
+    has_titles = any(detect_section_from_title(c) is not None for c in pages_chars)
+
+    for chars in pages_chars:
         header = find_header(chars)
+        sec = detect_section_from_title(chars)
+        if sec is None and not has_titles and header:
+            sec = detect_section_from_header_text(chars)
+        if sec is not None:
+            section = sec
         if header:
             current_bounds = col_bounds(header)
             seq_x = header[0][0]
-            # 检测表格类型
-            txt = " ".join(t for y, x, t in chars)
-            if "手机端侧" in txt:
-                section = "mobile"
-            elif "拟人化" in txt:
-                section = "persona"
-            elif "应用/功能名称" in txt or "登记单位" in txt:
-                section = "registration"
-            elif "变更" in txt:
-                section = "change"
-            else:
-                section = "filing"
         if not current_bounds or seq_x is None:
             continue
         anchors = find_seq_anchors(chars, seq_x)

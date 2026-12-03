@@ -10,26 +10,22 @@ import re
 import sys
 from datetime import datetime
 
+from collections import Counter
+
 from common import (
     DATA_DIR, EXCEL_DRAFT_FILE, EXCEL_FILE, FILINGS_FILE,
-    JSON_FIELDS, REVIEW_FIXED_FILE, REVIEW_QUEUE_FILE, STATE_FILE,
-    load_json, save_json,
+    JSON_FIELDS, REGION_CANONICAL, REVIEW_FIXED_FILE, REVIEW_QUEUE_FILE,
+    SHEET_DEFS, STATE_FILE, load_json, save_json,
 )
-from excel_io import read_workbook, write_workbook
+from excel_io import read_fixes, read_workbook, write_workbook
 from build_excel import FIELDS, needs_review
 
-PROVINCES = (
-    "北京", "天津", "上海", "重庆", "河北", "山西", "辽宁", "吉林", "黑龙江",
-    "江苏", "浙江", "安徽", "福建", "江西", "山东", "河南", "湖北", "湖南",
-    "广东", "海南", "四川", "贵州", "云南", "陕西", "甘肃", "青海",
-    "内蒙古", "广西", "西藏", "宁夏", "新疆",
-)
 def valid_field(field, value):
     value = str(value or "").strip()
     if not value:
         return False, "空值"
     if field == "region":
-        return (any(p in value for p in PROVINCES), "属地不在已知省份列表")
+        return (value in REGION_CANONICAL, "属地不是标准行政区名称或国资委")
     if field == "filing_date":
         try:
             datetime.strptime(value, "%Y-%m-%d")
@@ -71,7 +67,7 @@ def main():
         print(f"[finalize] 警告：复核队列 {len(queue)} 条，当前待复核 {len(targets)} 条",
               flush=True)
 
-    fixes = []
+    ai_fixes = []
     applied = rejected = confirmed = 0
     for idx, r in enumerate(targets):
         f = fix_map.get(idx)
@@ -90,7 +86,7 @@ def main():
                 print(f"[finalize] 拒绝 id={idx} {field}={after!r}: {reason}", flush=True)
                 rejected += 1
                 continue
-            fixes.append({
+            ai_fixes.append({
                 "batch": r.get("batch", ""), "seq": r.get("seq", ""),
                 "model": r.get("model", ""), "field": field,
                 "before": before, "after": after,
@@ -109,11 +105,12 @@ def main():
             confirmed += 1
 
     # 统计报告
-    pat = re.compile(r"^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+-\d{6,}")
+    pat = re.compile(r"^[A-Za-z][A-Za-z0-9\-]*-\d{8,}(?:S\d+)?$")
     no_ok = sum(1 for r in records if pat.match(r.get("filing_no", "")))
     date_ok = sum(1 for r in records
                   if re.match(r"^\d{4}-\d{2}-\d{2}$", r.get("filing_date", "")))
     remaining = sum(1 for r in records if needs_review(r))
+    type_counts = Counter(r.get("type", "") for r in records)
     report = {
         "生成时间": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "总记录数": len(records),
@@ -126,6 +123,14 @@ def main():
         "批次数量": len({r.get("batch", "") for r in records}),
         "数据来源": "国家网信办生成式人工智能服务备案公告附件（本地存档）",
     }
+    for d in SHEET_DEFS:
+        report[f"工作表·{d['sheet']}"] = type_counts.get(d["type"], 0)
+
+    # 终稿的复核记录 = 草稿阶段的自动/已确认修正（属地归一化、官方校准、
+    # corrections.json）+ 本轮 AI 修正，避免终稿丢失修正依据。
+    draft_fixes = read_fixes(EXCEL_DRAFT_FILE)
+    fixes = draft_fixes + ai_fixes
+    report["自动/已确认修正字段数"] = len(draft_fixes)
 
     manifest = load_json(DATA_DIR / "manifest.json", {})
     write_workbook(EXCEL_FILE, records, fixes=fixes,

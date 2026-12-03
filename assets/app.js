@@ -23,11 +23,26 @@ const REGION_ALIASES = {
 
 const EXCEL_FILENAME = '生成式AI备案信息.xlsx';
 
+// 与官方公告 Excel 的 5 张工作表一一对应
+const TYPE_DEFS = [
+  { key: '', name: '全部类型', color: '#185fa5' },
+  { key: 'filing', name: '已备案信息', color: '#185fa5' },
+  { key: 'registration', name: '已登记信息', color: '#0f6e56' },
+  { key: 'mobile', name: '手机端侧备案', color: '#7c3aed' },
+  { key: 'persona', name: '拟人化互动', color: '#db2777' },
+  { key: 'change', name: '备案变更', color: '#ba7517' },
+];
+const TYPE_LABEL = {
+  filing: '备案', registration: '登记', change: '变更',
+  mobile: '手机端侧', persona: '拟人化互动',
+};
+
 let filings = [];
 let subsidies = [];
 let filtered = [];
 let currentPage = 1;
 let pageSize = 10;
+let currentType = '';
 
 function normalizeRegion(raw) {
   const s = String(raw || '').trim();
@@ -41,6 +56,8 @@ async function loadData() {
   ]);
   filings = f;
   subsidies = s;
+  // 默认按备案时间倒序，最新的排在最前
+  filings.sort((a, b) => String(b.filing_date || '').localeCompare(String(a.filing_date || '')));
 
   document.getElementById('total-count').textContent = filings.length.toLocaleString();
   document.getElementById('batch-count').textContent =
@@ -73,22 +90,56 @@ function getQuery() {
   return {
     keyword: document.getElementById('q-keyword').value.trim().toLowerCase(),
     region: document.getElementById('q-region').value,
-    type: document.getElementById('q-type').value,
   };
 }
 
-function applyFilter() {
+// 不含「类型」条件的筛选结果，用于统计各类型分布
+function baseFiltered() {
   const q = getQuery();
-  filtered = filings.filter(r => {
+  return filings.filter(r => {
     if (q.keyword) {
       const hay = `${r.model || ''} ${r.unit || ''} ${r.filing_no || ''}`.toLowerCase();
       if (!hay.includes(q.keyword)) return false;
     }
     if (q.region && normalizeRegion(r.region) !== q.region) return false;
-    if (q.type && r.type !== q.type) return false;
     return true;
   });
+}
+
+function renderTypeSwitch() {
+  const el = document.getElementById('type-switch');
+  const base = baseFiltered();
+  const total = base.length || 1;
+  const counts = new Map();
+  base.forEach(r => counts.set(r.type || '', (counts.get(r.type || '') || 0) + 1));
+
+  // 按钮只创建一次，之后仅更新数字与选中态：避免整块 DOM 重建导致焦点丢失
+  if (!el.children.length) {
+    el.innerHTML = TYPE_DEFS.map(d => `
+      <button class="type-btn" data-type="${d.key}">
+        <span class="type-name">${escapeHtml(d.name)}</span>
+        <span class="type-num" style="color:${d.color}"></span>
+        <span class="type-pct"></span>
+        <span class="type-bar"><i style="background:${d.color}"></i></span>
+      </button>
+    `).join('');
+  }
+  [...el.children].forEach((btn, i) => {
+    const d = TYPE_DEFS[i];
+    const n = d.key ? (counts.get(d.key) || 0) : base.length;
+    const pct = (n / total * 100).toFixed(1);
+    btn.classList.toggle('active', currentType === d.key);
+    btn.title = `${d.name}：${n} 条`;
+    btn.querySelector('.type-num').textContent = n.toLocaleString();
+    btn.querySelector('.type-pct').textContent = `占 ${pct}%`;
+    btn.querySelector('.type-bar i').style.width = pct + '%';
+  });
+}
+
+function applyFilter() {
+  filtered = baseFiltered().filter(r => !currentType || r.type === currentType);
   currentPage = 1;
+  renderTypeSwitch();
   render();
 }
 
@@ -221,7 +272,12 @@ function switchTab(name) {
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('q-keyword').addEventListener('input', applyFilter);
   document.getElementById('q-region').addEventListener('change', applyFilter);
-  document.getElementById('q-type').addEventListener('change', applyFilter);
+  document.getElementById('type-switch').addEventListener('click', e => {
+    const btn = e.target.closest('.type-btn');
+    if (!btn) return;
+    currentType = btn.dataset.type;
+    applyFilter();
+  });
 
   document.getElementById('page-size').addEventListener('change', e => {
     pageSize = Number(e.target.value) || 10;

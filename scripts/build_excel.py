@@ -12,9 +12,10 @@ from datetime import datetime
 
 from common import (
     ATTACH_DIR, CORRECTIONS_FILE, DATA_DIR, EXCEL_DRAFT_FILE,
-    MANIFEST_FILE, REVIEW_QUEUE_FILE, load_json, save_json,
+    MANIFEST_FILE, REGION_CANONICAL, REVIEW_QUEUE_FILE,
+    canonical_region, load_json, save_json,
 )
-from excel_io import write_workbook
+from excel_io import read_workbook, write_workbook
 import parse_coords
 
 FIELDS = ("region", "model", "unit", "filing_no", "filing_date")
@@ -34,6 +35,8 @@ def needs_review(r):
         reasons.append("单位缺失或过短")
     if re.search(r"[A-Za-z]{3,}", region):
         reasons.append("属地混入英文字母")
+    if region and region not in REGION_CANONICAL:
+        reasons.append("属地不是标准行政区名称")
     if not re.search(r"\d{6,}", no):
         reasons.append("编号缺少数字段")
     if "/" in no or "\\" in no:
@@ -60,6 +63,9 @@ def apply_corrections(records, corrections):
                 continue
             for field, value in c.get("fields", {}).items():
                 if field in FIELDS and value:
+                    before = r.get(field, "")
+                    if str(value).strip() == str(before).strip():
+                        continue  # 值与解析结果一致，不记无意义的修正
                     applied.append({
                         "batch": r.get("batch", ""), "seq": r.get("seq", ""),
                         "model": r.get("model", ""), "field": field,
@@ -70,6 +76,24 @@ def apply_corrections(records, corrections):
                     r[field] = value
             r["review_status"] = "已复核"
             r["review_note"] = c.get("note", "已确认修正")
+    return applied
+
+
+def normalize_regions(records):
+    """数据层修复属地残片（PDF 折行），并留下可追溯的复核记录。"""
+    applied = []
+    for r in records:
+        fixed, changed = canonical_region(r.get("region", ""), r.get("filing_no", ""))
+        if not changed or fixed == r.get("region", ""):
+            continue
+        applied.append({
+            "batch": r.get("batch", ""), "seq": r.get("seq", ""),
+            "model": r.get("model", ""), "field": "region",
+            "before": r.get("region", ""), "after": fixed,
+            "note": "自动归一化：PDF 折行属地残片，按官方行政区名/备案编号前缀补全",
+            "source": r.get("source", ""),
+        })
+        r["region"] = fixed
     return applied
 
 
@@ -116,22 +140,8 @@ def main():
         print(f"[build] {key}: {len(records)} 条", flush=True)
 
     fixes = apply_corrections(all_records, corrections)
+    fixes += normalize_regions(all_records)
     records = dedupe(all_records)
-
-    queue = []
-    for r in records:
-        reasons = needs_review(r)
-        if not reasons:
-            continue
-        queue.append({
-            "id": len(queue),
-            "batch": r.get("batch", ""),
-            "seq": r.get("seq", ""),
-            "reasons": reasons,
-            "current": {f: r.get(f, "") for f in FIELDS},
-            "raw_line": r.get("raw_line", ""),
-            "source": r.get("source", ""),
-        })
 
     report = {
         "生成时间": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -139,9 +149,36 @@ def main():
         "解析原始记录": len(all_records),
         "去重后记录": len(records),
         "已确认人工修正": len(fixes),
-        "待 AI 复核记录": len(queue),
-        "说明": "本表为解析草稿；AI 复核后生成《生成式AI备案信息.xlsx》终稿",
+        "说明": "本表为解析草稿；按官方 5 类分 sheet，AI 复核后生成终稿",
     }
+    write_workbook(EXCEL_DRAFT_FILE, records, fixes=fixes,
+                   manifest=manifest, report=report)
+
+    # 复核队列按「Excel 回读顺序」生成，与 finalize 阶段筛出的待复核
+    # 记录顺序严格一致，保证 review_fixed.json 的 id 不会错配。
+    # Excel 往返会把 2026/9/8 这类日期规范成 ISO，故队列以回读结果为准。
+    # raw_line 不在 Excel 列里，用 (批次, 序号, 备案编号) 从解析结果回填。
+    raw_map = {
+        (r.get("batch", ""), r.get("seq", ""), r.get("filing_no", "")): r.get("raw_line", "")
+        for r in records
+    }
+    queue = []
+    for r in read_workbook(EXCEL_DRAFT_FILE):
+        reasons = needs_review(r)
+        if not reasons:
+            continue
+        key = (r.get("batch", ""), r.get("seq", ""), r.get("filing_no", ""))
+        queue.append({
+            "id": len(queue),
+            "batch": r.get("batch", ""),
+            "seq": r.get("seq", ""),
+            "type": r.get("type", ""),
+            "reasons": reasons,
+            "current": {f: r.get(f, "") for f in FIELDS},
+            "raw_line": raw_map.get(key, ""),
+            "source": r.get("source", ""),
+        })
+    report["待 AI 复核记录"] = len(queue)
     write_workbook(EXCEL_DRAFT_FILE, records, fixes=fixes,
                    manifest=manifest, report=report)
     save_json(REVIEW_QUEUE_FILE, queue)

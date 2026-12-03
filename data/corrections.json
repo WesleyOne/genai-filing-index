@@ -1,6 +1,8 @@
 [
   {
-    "match": { "model": "四维向量智算云" },
+    "match": {
+      "model": "四维向量智算云"
+    },
     "fields": {
       "region": "江苏省",
       "model": "四维向量智算云",
@@ -11,7 +13,9 @@
     "note": "已确认修正：AI 对照 PDF 原文复核"
   },
   {
-    "match": { "model": "智运灵犀智能客服助手" },
+    "match": {
+      "model": "智运灵犀智能客服助手"
+    },
     "fields": {
       "region": "江苏省",
       "model": "智运灵犀智能客服助手",
@@ -20,5 +24,288 @@
       "filing_date": "2026-08-05"
     },
     "note": "已确认修正：AI 对照 PDF 原文复核"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "1",
+      "type": "change"
+    },
+    "fields": {
+      "unit": "北京可灵科技有限公司(原为北京快手科技有限公司)",
+      "filing_no": "Beijing-KeLing-202409250032",
+      "filing_date": "2024-10-15"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "1126",
+      "type": "filing"
+    },
+    "fields": {
+      "model": "WX CareerGPS"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "1232",
+      "type": "filing"
+    },
+    "fields": {
+      "filing_no": "Guangdong-ZhuoYu-202608060233"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "1233",
+      "type": "filing"
+    },
+    "fields": {
+      "filing_no": "Guangdong-RuiCai-202608060234"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "10",
+      "type": "mobile"
+    },
+    "fields": {
+      "model": "YOYO Claw",
+      "filing_date": "2026-09-23"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "8",
+      "type": "mobile"
+    },
+    "fields": {
+      "model": "Xiaomi miclaw",
+      "filing_date": "2026-09-23"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "9",
+      "type": "mobile"
+    },
+    "fields": {
+      "filing_date": "2026-09-23"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "1",
+      "type": "persona"
+    },
+    "fields": {
+      "filing_date": "2026-10-30"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "750",
+      "type": "registration"
+    },
+    "fields": {
+      "unit": "中电信人工智能科技（北京）有限公司",
+      "filing_no": "Beijing-TianYiAIYanJing-20260901S0228"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "751",
+      "type": "registration"
+    },
+    "fields": {
+      "unit": "中电信人工智能科技（北京）有限公司",
+      "filing_no": "Beijing-HuaJuanShuZiRen-20260901S0229"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "754",
+      "type": "registration"
+    },
+    "fields": {
+      "model": "Vidu S1"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "772",
+      "type": "registration"
+    },
+    "fields": {
+      "model": "FunAI Video"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "794",
+      "type": "registration"
+    },
+    "fields": {
+      "model": "The Nest"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "820",
+      "type": "registration"
+    },
+    "fields": {
+      "model": "TapTap AI"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "838",
+      "type": "registration"
+    },
+    "fields": {
+      "unit": "上海图书馆（上海科学技术情报研究所、上海市古籍保护中心）",
+      "filing_no": "Shanghai-ShangTuAIZhuShou-20260930S0241"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "839",
+      "type": "registration"
+    },
+    "fields": {
+      "unit": "上海图书馆（上海科学技术情报研究所、上海市古籍保护中心）",
+      "filing_no": "Shanghai-SuoYinJun-20260930S0242"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "867",
+      "type": "registration"
+    },
+    "fields": {
+      "model": "边缘AI Agent平台"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "869",
+      "type": "registration"
+    },
+    "fields": {
+      "model": "Lovekey App"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "870",
+      "type": "registration"
+    },
+    "fields": {
+      "model": "AI Speed"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "872",
+      "type": "registration"
+    },
+    "fields": {
+      "model": "AM Mind增材大模型"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "902",
+      "type": "registration"
+    },
+    "fields": {
+      "model": "Deeplive Al直播专业版"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "923",
+      "type": "registration"
+    },
+    "fields": {
+      "model": "MounRiver Studio"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "939",
+      "type": "registration"
+    },
+    "fields": {
+      "filing_no": "Yunnan-XiShuangBanNaZhengWuFuWuZhongXinShuZiRen-20260211S0024"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "942",
+      "type": "registration"
+    },
+    "fields": {
+      "filing_no": "Yunnan-AI+DianLiHuiMinZhiNengTi-20260513S0027"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
+  },
+  {
+    "match": {
+      "batch": "2026-10",
+      "seq": "943",
+      "type": "registration"
+    },
+    "fields": {
+      "filing_no": "Yunnan-KunMingShiYiTiHuaDianZiGongWenYingYongPingTai-20260513S0028"
+    },
+    "note": "依据官方公告附件 Excel（2026年10月）逐字段校准"
   }
 ]

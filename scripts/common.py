@@ -153,6 +153,104 @@ def header_column_positions(line):
     return positions
 
 
+# ── 官方公告 Excel 的分 sheet 结构 ───────────────────────────────
+# 对齐网信办公告附件《生成式人工智能服务已备案和已登记信息》的 5 个工作表。
+# 每个 sheet 的前若干列与官方列名一致；末尾追加流水线元数据列，
+# 保证 filings.json 仍能从 Excel 回读、两份数据不漂移。
+SHEET_DEFS = [
+    {
+        "type": "filing", "sheet": "已备案信息",
+        "title": "生成式人工智能服务已备案信息",
+        "columns": [("seq", "序号", 8), ("region", "属地", 16),
+                    ("model", "大模型名称", 42), ("unit", "备案单位", 40),
+                    ("filing_no", "备案编号", 54), ("filing_date", "备案时间", 14)],
+    },
+    {
+        "type": "mobile", "sheet": "手机端侧备案信息",
+        "title": "提供手机端侧生成式人工智能服务已备案信息",
+        "columns": [("seq", "序号", 8), ("region", "属地", 16),
+                    ("model", "大模型名称", 42), ("unit", "备案单位", 40),
+                    ("filing_no", "备案编号", 54), ("filing_date", "备案时间", 14),
+                    ("scene", "适用场景", 18)],
+    },
+    {
+        "type": "persona", "sheet": "拟人化互动备案信息",
+        "title": "拟人化互动服务场景生成式人工智能服务已备案信息",
+        "columns": [("seq", "序号", 8), ("region", "属地", 16),
+                    ("model", "大模型名称", 42), ("unit", "备案单位", 40),
+                    ("filing_no", "备案编号", 54), ("filing_date", "备案时间", 14),
+                    ("scene", "适用场景", 24)],
+    },
+    {
+        "type": "registration", "sheet": "已登记信息",
+        "title": "生成式人工智能服务已登记信息",
+        "columns": [("seq", "序号", 8), ("region", "属地", 16),
+                    ("model", "大模型名称", 42), ("unit", "备案单位", 40),
+                    ("filing_no", "备案编号", 54), ("filing_date", "备案时间", 14)],
+    },
+    {
+        "type": "change", "sheet": "备案变更信息",
+        "title": "生成式人工智能服务已备案变更信息",
+        "columns": [("seq", "序号", 8), ("region", "属地", 16),
+                    ("model", "大模型", 42), ("unit", "备案单位", 40),
+                    ("filing_no", "备案编号", 54), ("filing_date", "备案时间", 14),
+                    ("scene", "适用场景", 18), ("change_date", "变更时间", 14)],
+    },
+]
+TYPE_TO_SHEET = {d["type"]: d["sheet"] for d in SHEET_DEFS}
+SHEET_TO_TYPE = {d["sheet"]: d["type"] for d in SHEET_DEFS}
+META_COLUMNS = [
+    ("batch", "批次", 12), ("source", "来源公告", 62),
+    ("review_status", "复核状态", 14), ("review_note", "复核说明", 40),
+]
+AUX_SHEETS = ("类型统计", "复核记录", "批次清单", "校验报告")
+
+# ── 属地规范化 ──────────────────────────────────────────────────
+# PDF 折行会把「广西壮族自治区」切成「族自治」、「新疆维吾尔自治区」
+# 切成「吾尔自」。数据层直接修，不再只靠前端补丁。
+REGION_CANONICAL = {
+    "北京市", "天津市", "上海市", "重庆市",
+    "河北省", "山西省", "辽宁省", "吉林省", "黑龙江省", "江苏省",
+    "浙江省", "安徽省", "福建省", "江西省", "山东省", "河南省",
+    "湖北省", "湖南省", "广东省", "海南省", "四川省", "贵州省",
+    "云南省", "陕西省", "甘肃省", "青海省",
+    "内蒙古自治区", "广西壮族自治区", "西藏自治区",
+    "宁夏回族自治区", "新疆维吾尔自治区",
+    "国资委",  # 央企备案在官方公告中属地即写作「国资委」，属合法值
+}
+REGION_FRAGMENT_FIX = {
+    "族自治": "广西壮族自治区",
+    "吾尔自": "新疆维吾尔自治区",
+    "回族自治区": "宁夏回族自治区",
+    "族自治区": "内蒙古自治区",
+    "自治区": "",  # 无法判定，交给编号前缀
+}
+# 备案编号首字母段 → 标准属地（用于残片兜底推断）
+REGION_BY_NO_PREFIX = {
+    "guangxi": "广西壮族自治区",
+    "xinjiang": "新疆维吾尔自治区",
+    "ningxia": "宁夏回族自治区",
+    "neimenggu": "内蒙古自治区",
+    "innermongolia": "内蒙古自治区",
+    "xizang": "西藏自治区", "tibet": "西藏自治区",
+    "zhongyangqiye": "国资委",
+}
+
+
+def canonical_region(region, filing_no=""):
+    """返回 (规范属地, 是否发生修正)。"""
+    s = re.sub(r"\s+", "", str(region or ""))
+    if s in REGION_CANONICAL:
+        return s, False
+    if s in REGION_FRAGMENT_FIX and REGION_FRAGMENT_FIX[s]:
+        return REGION_FRAGMENT_FIX[s], True
+    # 残片无法直接识别时，用备案编号的地区前缀兜底
+    prefix = str(filing_no or "").split("-")[0].lower()
+    if prefix in REGION_BY_NO_PREFIX:
+        return REGION_BY_NO_PREFIX[prefix], True
+    return s, False
+
+
 def province_from_region(region):
     """从属地文本提取省份/直辖市关键词，用于补贴匹配"""
     if not region:

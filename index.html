@@ -21,8 +21,22 @@ header p { color: var(--muted); margin: 0 0 24px; font-size: 13px; }
 .stat-value { font-size: 22px; font-weight: 600; color: var(--blue); }
 .stat-label { font-size: 12px; color: var(--muted); }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 20px; }
-.filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+.filters { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
 @media (max-width: 720px) { .filters { grid-template-columns: 1fr; } }
+
+/* 类型分布与切换 */
+.type-switch { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+@media (max-width: 860px) { .type-switch { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .type-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.type-btn { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; text-align: left; cursor: pointer; font-family: inherit; color: var(--ink); transition: border-color .15s, background .15s; }
+.type-btn:hover { border-color: var(--blue); }
+.type-btn.active { border-color: var(--blue); background: var(--blue-bg); }
+.type-name { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.type-btn.active .type-name { color: var(--blue); font-weight: 600; }
+.type-num { display: block; font-size: 20px; font-weight: 600; margin-top: 2px; line-height: 1.3; }
+.type-pct { font-size: 11px; color: var(--muted); }
+.type-bar { display: block; background: #eef1f5; height: 5px; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.type-bar i { display: block; height: 5px; border-radius: 3px; min-width: 2px; }
 .filters label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .filters input, .filters select { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; background: var(--card); }
 .filters input:focus, .filters select:focus { outline: 2px solid var(--blue-bg); border-color: var(--blue); }
@@ -117,11 +131,10 @@ footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border
       <div class="filters">
         <div><label>关键词（模型名 / 企业名 / 备案号）</label><input id="q-keyword" placeholder="例如：大模型、科技有限公司"></div>
         <div><label>属地</label><select id="q-region"><option value="">全部属地</option></select></div>
-        <div><label>类型</label>
-          <select id="q-type"><option value="">全部</option><option value="filing">备案</option><option value="registration">登记</option><option value="mobile">手机端侧</option><option value="persona">拟人化互动</option><option value="change">变更</option></select>
-        </div>
       </div>
     </div>
+
+    <div class="type-switch" id="type-switch" aria-label="按备案类型切换"></div>
 
     <div class="toolbar">
       <div class="toolbar-left">
