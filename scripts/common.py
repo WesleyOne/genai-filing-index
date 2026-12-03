@@ -6,8 +6,43 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 RAW_DIR = ROOT / "raw"
+ATTACH_DIR = RAW_DIR / "attachments"
+EXCEL_DIR = DATA_DIR / "excel"
 STATE_FILE = DATA_DIR / "state.json"
 FILINGS_FILE = DATA_DIR / "filings.json"
+
+# 新流水线（Excel 为中心）
+MANIFEST_FILE = DATA_DIR / "manifest.json"
+HISTORY_FILE = DATA_DIR / "history.json"
+PENDING_FILE = DATA_DIR / "pending.json"
+EXCEL_DRAFT_FILE = EXCEL_DIR / "生成式AI备案信息_草稿.xlsx"
+EXCEL_FILE = EXCEL_DIR / "生成式AI备案信息.xlsx"
+REVIEW_QUEUE_FILE = DATA_DIR / "review_queue.json"
+REVIEW_FIXED_FILE = DATA_DIR / "review_fixed.json"
+CORRECTIONS_FILE = DATA_DIR / "corrections.json"
+PUBLISH_CONFIG_FILE = ROOT / ".publish.json"
+
+# Excel 主表列：(字段名, 中文表头, 列宽)
+EXCEL_COLUMNS = [
+    ("seq", "序号", 8),
+    ("batch", "批次", 12),
+    ("type", "类型", 14),
+    ("region", "属地", 14),
+    ("model", "模型/应用名称", 44),
+    ("unit", "备案/登记单位", 40),
+    ("filing_no", "备案/登记编号", 54),
+    ("filing_date", "备案/登记时间", 16),
+    ("scene", "适用场景", 30),
+    ("change_date", "变更时间", 16),
+    ("source", "来源公告", 62),
+    ("review_status", "复核状态", 14),
+    ("review_note", "复核说明", 40),
+]
+JSON_FIELDS = [c[0] for c in EXCEL_COLUMNS if c[0] not in ("review_status", "review_note")]
+TYPE_LABELS = {
+    "filing": "备案", "registration": "登记", "change": "变更",
+    "mobile": "手机端侧", "persona": "拟人化互动",
+}
 
 # 网信办汇总公告页 —— 全部历史附件都在这一个页面
 SOURCE_URL = "https://www.cac.gov.cn/2024-04/02/c_1713729983803145.htm"

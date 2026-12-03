@@ -185,6 +185,12 @@ def extract_row(chars, anchor_y, bounds, tolerance=9, all_anchors=None):
             for dist, cy, cx, s in candidates:
                 col_chars["filing_no"].append((cx, cy, s))
 
+    # 原始行证据：给 AI 复核时对照用，不受列边界影响
+    around = [(y2, x2, t2) for y2, x2, t2 in chars
+              if abs(y2 - anchor_y) <= tolerance + 5]
+    around.sort(key=lambda p: (-p[0], p[1]))
+    row["raw_line"] = "".join(t2 for _, _, t2 in around)
+
     for field, cc in col_chars.items():
         if field == "filing_no":
             # 编号特殊：折行段按 y 从大到小（PDF 上方先读），同 y 按 x

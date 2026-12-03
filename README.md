@@ -1,177 +1,146 @@
-# 生成式AI备案数据工具
+# 生成式AI备案数据工具（本地 Excel 流水线版）
 
 备案检索 + 一键跳转第三方平台 + 地方补贴匹配。纯静态站点，零现金支出。
 
-## 项目结构
+**数据链路已重构**：本地 WorkBuddy 下载附件 → 坐标解析 → AI 对照 PDF 原文复核 → 生成可靠 Excel → 网页数据从 Excel 回读 → 推送 GitHub Pages 自动更新。
+
+## 流程总览
+
+```
+网信办汇总页
+   │  fetch：下载附件到 raw/attachments/，写 data/manifest.json（含 SHA256）
+   ▼
+PDF 附件（本地存档）
+   │  build：字符坐标解析 + 已确认人工修正 → Excel 草稿 + AI 复核队列
+   ▼
+Excel 草稿 + data/review_queue.json（含 PDF 原文片段）
+   │  AI：逐条对照原文，输出 data/review_fixed.json
+   ▼
+finalize：规则校验 AI 修正 → Excel 终稿（4 个工作表）
+   │  网页数据 data/filings.json 从 Excel 回读，保证同源
+   ▼
+publish：git commit + push → GitHub Actions 自动部署 Pages
+```
+
+## 目录结构
 
 ```
 .
-├── index.html                      # 前端页面
-├── assets/app.js                   # 检索、跳转、补贴匹配逻辑
+├── index.html / assets/app.js        静态检索页
 ├── data/
-│   ├── filings.json                # 备案数据（2201 条，已修复）
-│   ├── subsidies.json              # 补贴政策（人工维护）
-│   ├── state.json                  # 已处理附件清单（自动生成）
-│   ├── history.json                # 全部历史批次清单（14 批）
-│   ├── pending.json                # 待处理附件（自动生成，可忽略）
-│   ├── filings_coords.json         # 坐标解析中间产物（gitignore）
-│   ├── ai_queue.json               # AI 待修队列（gitignore）
-│   └── ai_queue_fixed.json         # AI 修复结果（gitignore）
-├── raw/                            # 原始 PDF 附件存档（gitignore）
+│   ├── excel/
+│   │   ├── 生成式AI备案信息.xlsx      ★ 终稿（提交仓库，可人工下载核对）
+│   │   └── 生成式AI备案信息_草稿.xlsx    草稿（gitignore）
+│   ├── filings.json                  网页数据（由 Excel 回读生成）
+│   ├── manifest.json                 附件清单：URL / SHA256 / 大小 / 下载时间
+│   ├── corrections.json              已确认修正知识库（长期沉淀）
+│   ├── review_queue.json             AI 复核队列（每次重建，gitignore）
+│   ├── review_fixed.json             AI 复核结果（gitignore）
+│   ├── state.json                    已处理批次状态
+│   ├── history.json                  汇总页全部批次
+│   └── subsidies.json                地方补贴（人工维护）
+├── raw/attachments/                  原始 PDF 存档（本地保留，gitignore）
 ├── scripts/
-│   ├── common.py                   # 公共配置 + 表头识别
-│   ├── detect.py                   # 检测新附件（--all 全量回补）
-│   ├── parse_coords.py             # ★ 坐标解析主力（确定性，修复折行错位）
-│   ├── local_pipeline.py           # ★ 本地流水线（parse/export/apply）
-│   ├── parse.py                    # 备用：文本切分解析器
-│   ├── validate.py                 # 数据校验
-│   ├── ai_repair.py                # 备用：API 版 AI 修复（默认关闭）
-│   └── apply_repairs.py            # 备用：应用 API 版修复建议
-├── .github/workflows/
-│   ├── update-data.yml             # 每周自动更新 + 生成 PR
-│   └── deploy.yml                  # 部署静态站
-└── requirements.txt
+│   ├── workflow.py                   ★ 统一入口
+│   ├── fetch.py                      阶段 1：下载
+│   ├── build_excel.py                阶段 2：解析 + Excel 草稿
+│   ├── excel_io.py                   Excel 读写（数据底座）
+│   ├── finalize.py                   阶段 3：合并 AI 修正 + Excel 终稿
+│   ├── publish.py                    阶段 4：提交并推送
+│   ├── parse_coords.py               PDF 字符坐标解析引擎
+│   ├── validate.py                   数据校验
+│   └── common.py                     公共配置
+├── .github/workflows/deploy.yml      Pages 部署
+└── .publish.json                     推送配置（gitignore，可含 token）
 ```
 
-## 本地运行
+## 完整一轮操作
 
 ```bash
-pip install -r requirements.txt
-python3 -m http.server 8000
-# 浏览器打开 http://localhost:8000
+# 阶段 1+2：下载附件、解析、生成 Excel 草稿与 AI 复核队列
+python3 scripts/workflow.py run
+
+# 阶段 3a：AI（WorkBuddy）读取 data/review_queue.json，
+#         对照每条的 raw_line 和 PDF 原文，生成 data/review_fixed.json
+
+# 阶段 3b：应用修正、生成 Excel 终稿与网页数据、校验
+python3 scripts/workflow.py finish
+
+# 只推送（不重跑解析）
+python3 scripts/workflow.py publish
 ```
 
-## 数据更新：本地 AI 流水线（推荐主力方案）
+单独阶段：`fetch | build | finalize | validate | publish | status`。
+常用参数：`fetch --dry-run`、`fetch --all`、`publish --dry-run`、`finish --skip-validate`。
 
-**核心思路**：PDF 字符坐标解析是确定性的（不靠猜、不花钱），只在极少数边角记录上用 AI 兜底。在 WorkBuddy 本地执行，不受 GitHub Actions 的 token 和 8K token 限制。
+## Excel 终稿说明
 
-```bash
-# 阶段 1：下载 PDF + 坐标解析全部批次 → data/filings_coords.json
-python3 scripts/detect.py --all              # 列出全部历史批次 → data/history.json
-python3 scripts/local_pipeline.py parse      # 坐标解析（约 2201 条）
-
-# 阶段 2：导出仍异常的记录 → data/ai_queue.json（通常 <1%）
-python3 scripts/local_pipeline.py export
-
-# 阶段 3：让 AI 读取 ai_queue.json，生成 data/ai_queue_fixed.json（同 id 对应）
-#         然后在 WorkBuddy 里说"应用修复"，或手动：
-python3 scripts/local_pipeline.py apply      # 合并修复 → data/filings.json（自动备份）
-
-# 校验
-python3 scripts/validate.py
-```
-
-**为什么坐标解析比空格切分准**：PDF 每个字有精确 x 坐标，同一列字符 x 落在固定区间。
-以前靠空格猜列，「星智X-intelligence 大模型」这种列内单空格会错；
-坐标解析能准确分开模型名(x≈117-136)、单位(x≈199-235)、编号(x≈345)、日期(x≈487)。
-
-## 备用：GitHub Actions 云端更新 + API 版 AI 修复
-
-如果不想本地跑，workflow 每周一自动抓取新批次并生成 PR。AI 修复层默认关闭：
-
-```bash
-# 在仓库 Variables 设 AI_REPAIR_ENABLED=1 启用（用内置 GITHUB_TOKEN，零成本）
-# 或本地手动调 API：
-export GITHUB_TOKEN=ghp_xxx                  # 或 export DEEPSEEK_API_KEY=sk-xxx
-export AI_REPAIR_ENABLED=1
-python3 scripts/ai_repair.py --limit 100     # 生成修复建议 → data/ai_repairs.json
-python3 scripts/apply_repairs.py --dry-run   # 预览将应用哪些修复
-python3 scripts/apply_repairs.py             # 应用 high 置信度修复（自动备份原数据）
-```
-
-## 部署到 GitHub（完整步骤）
-
-### 1. 创建仓库
-
-在 GitHub 新建一个**私有仓库**（Public 也行，但私有可避免 60 天无活动禁用 cron）。
-把本项目所有文件推上去。
-
-### 2. 开启 Pages
-
-仓库 → Settings → Pages → Source 选 `GitHub Actions`。
-
-### 3. 配置 Secrets 和 Variables
-
-仓库 → Settings → Secrets and variables → Actions：
-
-**Secrets（New repository secret）**
-
-| Secret | 说明 | 必填 |
-|---|---|---|
-| `REVIEWER_GITHUB_USERNAME` | 你的 GitHub 用户名，用于 PR 审核通知 | 建议 |
-| `SCT_KEY` | Server 酱 SendKey，用于微信通知（sct.ftqq.com 获取） | 建议 |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（可选部署目标） | 可选 |
-| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID | 可选 |
-
-**Variables（Variables 标签页，New repository variable）** —— AI 修复层开关：
-
-| Variable | 值 | 说明 |
-|---|---|---|
-| `AI_REPAIR_ENABLED` | `1` 或不设置 | 设为 `1` 才启用 AI 修复；不设置则完全跳过（默认） |
-| `AI_REPAIR_LIMIT` | `100` | 每次修复条数上限，控制免费额度消耗 |
-
-AI 修复用的是 workflow 内置的 `GITHUB_TOKEN`（已配 `models: read` 权限），**不需要额外 API key，零成本**。免费额度约 15 次/分钟、150 次/天。
-
-### 4. 开启邮件通知
-
-GitHub 头像 → Settings → Notifications → 勾选 Email + Pull requests 下的 Review requested。
-因为 workflow 会设你为 reviewer，新 PR 会给你发邮件。
-
-### 5. 验证
-
-在 Actions 页手动点 "Run workflow" 触发 `更新备案数据`，确认流程跑通、PR 生成、收到通知。审核 diff 后合并，站点会自动部署。
-
-## 工作流程
-
-```
-每周一 02:00 UTC
-  → detect.py 抓网信办汇总页，对比 state.json 找出新附件
-  → parse.py 下载 PDF 并解析（pypdf layout 模式，兼容新旧两种表头格式）
-  → validate.py 校验（完整率 95%、增量合理性、重复检查）
-  → [可选] ai_repair.py 用 GitHub Models 修复折行错位字段
-           → 输出 data/ai_repairs.json（不覆盖主数据）
-  → 生成 PR，请求你审核（邮件 + 微信通知），PR 描述标注 AI 修复条数
-  → 你扫 diff 确认 → 如需应用修复，本地跑 apply_repairs.py → 合并
-  → deploy.yml 自动部署到 GitHub Pages
-```
-
-## 数据源
-
-- 备案数据：[网信办汇总公告页](https://www.cac.gov.cn/2024-04/02/c_1713729983803145.htm)，全部历史附件挂在同一页面，命名规律固定。
-- 补贴政策：地方工信局/网信办公示，人工维护 `data/subsidies.json`。
-
-## 数据覆盖
-
-已内置网信办汇总页全部 **14 个历史批次**（2024年4月 ~ 2026年10月），去重后 **2200 条**记录。批次分配：
-
-| 时期 | 批次 | PDF 格式特点 |
-|---|---|---|
-| 2024-04 ~ 2025-10 | 7 批 | 无章节标题，靠表头列名区分备案/登记 |
-| 2025-06 ~ 2026-10 | 7 批 | 有「已备案信息/已登记信息」标题，2026 起新增「手机端侧」「拟人化互动」章节 |
-
-## 已知局限（如实标注）
-
-1. **解析精度已大幅提升**：改用字符坐标解析后，字段完整率 100%，**模型名/单位错误从大量降到接近 0**，日期格式正确率 98%，编号格式合规率 84%。剩余约 0.1% 的极边角记录由 AI 兜底修复。
-2. **AI 只做兜底**：坐标解析是确定性的（不花钱、不幻觉），只有极少数编号跨 3 行以上的记录需要 AI。AI 修复结果单独存放、需审核后应用，绝不覆盖主数据的确定性部分。
-3. **编号仍非权威源**：约 16% 的编号格式与标准正则不完全匹配（多为编号分段顺序或罕见格式）。检索和跳转不受影响，但严肃用途请回官方源核验。
-4. **记录数可能略少**：跨页折行合并会丢失个别记录。校验脚本会检测异常波动，但不会补全。
-5. **人工审核不可省**：官方 PDF 排版历史上变过（2025-06 加标题、2026 加新章节）。格式一换，解析器可能"成功解析出错数据"。所以流程终点是生成 PR，不是直接上线。
-6. **补贴匹配是"可能符合"**：按备案属地文本做城市映射，不校验企业实际注册地址，不做代办承诺。
-7. **GitHub cron 可能延迟或漏跑**：官方承认高负载时会延迟。对本场景（每周查一次）影响有限，但如发现长期不更新，手动 Run workflow 即可。
-
-## 字段说明（filings.json）
-
-| 字段 | 说明 |
+| 工作表 | 内容 |
 |---|---|
-| `seq` | 公告中的序号 |
-| `region` | 属地（省/市/自治区） |
-| `model` | 大模型名称 |
-| `unit` | 备案单位（企业名，用于跳转搜索） |
-| `filing_no` | 备案编号（可能不完整，见局限 1） |
-| `filing_date` | 备案时间（YYYY-MM-DD） |
-| `type` | `filing` 备案 / `registration` 登记 / `mobile` 手机端侧 / `persona` 拟人化互动 / `change` 变更 |
-| `batch` | 来源批次（YYYY-MM） |
-| `source` | 公告附件 URL |
-| `raw_line` | PDF 原始行文本（供 AI 修复回溯，前端不展示） |
-| `ai_repaired_from` | 应用 AI 修复前的原值（仅修复过的记录有） |
-| `ai_repair_confidence` | AI 修复置信度（high/medium/low） |
+| 备案数据 | 2201 条，13 列，冻结表头 + 自动筛选；复核过的记录黄色高亮 |
+| 复核记录 | 每个被改动字段一行：批次、序号、模型、字段、原值、修正值、依据、来源 |
+| 批次清单 | 14 个批次的附件名、大小、SHA256、下载时间、记录数、URL |
+| 校验报告 | 生成时间、记录数、修复数、仍存疑数、编号/日期合规率 |
+
+`复核状态` 列：`自动解析` / `已复核` / `AI已修复`。所有人工确认过的修正同时沉淀到 `data/corrections.json`，下次解析自动套用，不会重复修。
+
+## AI 复核规范
+
+队列文件 `data/review_queue.json` 每条包含：
+
+```json
+{
+  "id": 0,
+  "batch": "2024-04", "seq": "2",
+  "reasons": ["model括号不配对", "unit括号不配对"],
+  "current": {"region": "北京市", "model": "智谱清言（ChatGLM", "...": "..."},
+  "raw_line": "公司北京市智谱清言（ChatGLM）Beijing-...",
+  "source": "https://www.cac.gov.cn/..."
+}
+```
+
+AI 输出 `data/review_fixed.json`，只写需要改的字段：
+
+```json
+[{"id": 0, "model": "智谱清言（ChatGLM）", "unit": "北京智谱华章科技有限公司", "note": "依据原文"}]
+```
+
+不合格的修正会被规则拒绝并告警：属地不在已知省份列表、日期不是合法 `YYYY-MM-DD`、单位名过短或括号不配对、编号缺字母或数字段。`reasons` 只标记真实错位（括号不配对、日期残缺、编号混入日期等），不会把「实验室」「报社」这类合法机构误报为异常。
+
+## 推送到 GitHub Pages
+
+首次配置（二选一）：
+
+```bash
+# 方式 A：本地配置文件（可放带 token 的 HTTPS 地址）
+# 新建 .publish.json：
+# {"repo": "https://github.com/<用户>/<仓库>.git", "branch": "main"}
+
+# 方式 B：已有 remote
+git remote add origin <仓库地址>
+```
+
+仓库侧只需做一次：Settings → Pages → Source 选 `GitHub Actions`。`deploy.yml` 监听 `main` 分支的 `data/**` 变更，推送后自动部署。
+
+推送前先 `python3 scripts/workflow.py publish --dry-run` 预览待提交文件。推送动作会提交全部未跟踪变更（含 Excel 终稿与 JSON），提交信息自动带记录数。
+
+**旧云端更新工作流已移除**：云端抓取与 AI 修复与本地流水线会双路写同一份数据，已删除 `.github/workflows/update-data.yml`，只保留部署。
+
+## WorkBuddy 定时任务
+
+已配置本地定时任务，每周一 09:00 自动执行完整链路。任务提示词自包含，无需会话上下文。若某周复核队列非空，任务会输出待修正记录清单，AI 修正后再执行 `finish`。
+
+## 数据质量（2026-12-03 实测）
+
+- 14 个历史批次（2024-04 ~ 2026-10），2201 条，字段完整率 100%
+- AI 复核 18 条、修正 36 个字段，规则拒绝 0 个；修复后仍存疑 0 条
+- 合法备案号 1510 条无重复；日期格式合规率 100%
+- 编号格式合规率 68.6%：官方编号本身格式不统一（部分带 `S` 登记流水号、部分缺连字符），检索与跳转不受影响，严肃用途请回官方源核验
+
+## 已知局限
+
+1. AI 只修被规则标记的边角记录；坐标解析是确定性基线，不依赖模型幻觉。
+2. 编号仍非权威源，约三成格式与标准正则不完全匹配。
+3. 官方 PDF 排版变过多次（2025-06 加标题、2026 加手机端侧/拟人化章节）。格式大改时先 `fetch --dry-run` + `build` 看记录数是否合理，再决定是否放行。
+4. 补贴匹配按备案属地做城市映射，不校验企业实际注册地址，不作代办承诺。
+5. 原始 PDF 只存本地不入库，仓库里只有清单和 SHA256；换机器需重新 `fetch`。

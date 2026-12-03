@@ -1,15 +1,25 @@
-# 原始 PDF 附件（体积大，不需要提交到仓库）
+# 原始 PDF 附件与下载备份（只留本地，不提交仓库）
 raw/*.pdf
 raw/*.bin
+raw/attachments/
+raw/*.part
 
-# Python 缓存
-__pycache__/
-*.pyc
-
-# 本地备份和中间文件
-data/filings.backup.json
+# 本地 AI 流水线中间产物
+data/review_queue.json
+data/review_fixed.json
 data/filings_coords.json
 data/ai_queue.json
 data/ai_queue_fixed.json
+data/ai_repairs.json
+data/pending.json
+data/filings.backup.json
+data/excel/*_草稿.xlsx
+
+# 推送配置（可能含 token）
+.publish.json
+
+# Python 缓存与日志
+__pycache__/
+*.pyc
 detect.log
 repair.log

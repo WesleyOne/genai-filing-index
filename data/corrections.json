@@ -1,0 +1,24 @@
+[
+  {
+    "match": { "model": "四维向量智算云" },
+    "fields": {
+      "region": "江苏省",
+      "model": "四维向量智算云",
+      "unit": "南京四维向量科技有限公司",
+      "filing_no": "Jiangsu-SiWeiXiangLiangZhiSuanYun-20251029S0031",
+      "filing_date": "2025-10-29"
+    },
+    "note": "已确认修正：AI 对照 PDF 原文复核"
+  },
+  {
+    "match": { "model": "智运灵犀智能客服助手" },
+    "fields": {
+      "region": "江苏省",
+      "model": "智运灵犀智能客服助手",
+      "unit": "中储智运科技股份有限公司",
+      "filing_no": "Jiangsu-ZhiYunLingXiZhiNengKeFuZhuShou-20260805S0091",
+      "filing_date": "2026-08-05"
+    },
+    "note": "已确认修正：AI 对照 PDF 原文复核"
+  }
+]

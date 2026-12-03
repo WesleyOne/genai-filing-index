@@ -49,7 +49,8 @@ def validate():
             errors.append(f"{field} 完整率 {rate:.1%} 低于 {MIN_COMPLETENESS:.0%}")
 
     # 规则 3: 备案编号格式
-    no_pattern = re.compile(r"^[A-Za-z]+-[\w\u4e00-\u9fa5]+-\d{12}S?$")
+    # 兼容 202409250032 / 20241230S0056 / 20250306S0012 等官方编号格式
+    no_pattern = re.compile(r"^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+-\d{6,}(?:S\d+)?$")
     valid_no = sum(1 for r in records if no_pattern.match(r.get("filing_no", "")))
     no_rate = valid_no / len(records)
     print(f"[validate] · 备案号格式合规率: {no_rate:.1%} ({valid_no}/{len(records)})", flush=True)
@@ -57,7 +58,8 @@ def validate():
 
     # 规则 4: 重复备案号（只检查合法格式的编号，错位的中文片段跳过）
     no_pattern_strict = re.compile(r"^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+-\d{4,}")
-    nos = [r.get("filing_no", "") for r in records
+    # 同一编号的「备案」与「变更」属不同记录，按 (编号, 类型) 判重
+    nos = [(r.get("filing_no", ""), r.get("type", "")) for r in records
            if r.get("filing_no") and no_pattern_strict.match(r["filing_no"])]
     dup = len(nos) - len(set(nos))
     if dup:
