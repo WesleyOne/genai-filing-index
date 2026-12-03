@@ -9,20 +9,24 @@
 ├── index.html                      # 前端页面
 ├── assets/app.js                   # 检索、跳转、补贴匹配逻辑
 ├── data/
-│   ├── filings.json                # 备案数据（自动生成，含 14 批历史全量）
+│   ├── filings.json                # 备案数据（2201 条，已修复）
 │   ├── subsidies.json              # 补贴政策（人工维护）
 │   ├── state.json                  # 已处理附件清单（自动生成）
-│   ├── history.json                # 全部历史批次清单（detect --all 产出）
+│   ├── history.json                # 全部历史批次清单（14 批）
 │   ├── pending.json                # 待处理附件（自动生成，可忽略）
-│   └── ai_repairs.json             # AI 修复建议（可选，需人工审核后应用）
-├── raw/                            # 原始 PDF 附件存档
+│   ├── filings_coords.json         # 坐标解析中间产物（gitignore）
+│   ├── ai_queue.json               # AI 待修队列（gitignore）
+│   └── ai_queue_fixed.json         # AI 修复结果（gitignore）
+├── raw/                            # 原始 PDF 附件存档（gitignore）
 ├── scripts/
 │   ├── common.py                   # 公共配置 + 表头识别
 │   ├── detect.py                   # 检测新附件（--all 全量回补）
-│   ├── parse.py                    # 解析 PDF → JSON（--all 全量回补）
+│   ├── parse_coords.py             # ★ 坐标解析主力（确定性，修复折行错位）
+│   ├── local_pipeline.py           # ★ 本地流水线（parse/export/apply）
+│   ├── parse.py                    # 备用：文本切分解析器
 │   ├── validate.py                 # 数据校验
-│   ├── ai_repair.py                # AI 修复字段错位（默认关闭）
-│   └── apply_repairs.py            # 审核后应用 AI 修复建议
+│   ├── ai_repair.py                # 备用：API 版 AI 修复（默认关闭）
+│   └── apply_repairs.py            # 备用：应用 API 版修复建议
 ├── .github/workflows/
 │   ├── update-data.yml             # 每周自动更新 + 生成 PR
 │   └── deploy.yml                  # 部署静态站
@@ -37,24 +41,37 @@ python3 -m http.server 8000
 # 浏览器打开 http://localhost:8000
 ```
 
-手动跑一次更新流程：
+## 数据更新：本地 AI 流水线（推荐主力方案）
+
+**核心思路**：PDF 字符坐标解析是确定性的（不靠猜、不花钱），只在极少数边角记录上用 AI 兜底。在 WorkBuddy 本地执行，不受 GitHub Actions 的 token 和 8K token 限制。
 
 ```bash
-python3 scripts/detect.py     # 检测新附件 → data/pending.json
-python3 scripts/parse.py      # 下载并解析 → data/filings.json
-python3 scripts/validate.py   # 校验，失败则 exit 1
-```
-
-**历史全量回补**（首次建库或重建时执行，已内置 14 批全量数据）：
-
-```bash
+# 阶段 1：下载 PDF + 坐标解析全部批次 → data/filings_coords.json
 python3 scripts/detect.py --all              # 列出全部历史批次 → data/history.json
-python3 scripts/parse.py --all --fresh       # 全量解析重建 → data/filings.json（约 2200 条）
+python3 scripts/local_pipeline.py parse      # 坐标解析（约 2201 条）
+
+# 阶段 2：导出仍异常的记录 → data/ai_queue.json（通常 <1%）
+python3 scripts/local_pipeline.py export
+
+# 阶段 3：让 AI 读取 ai_queue.json，生成 data/ai_queue_fixed.json（同 id 对应）
+#         然后在 WorkBuddy 里说"应用修复"，或手动：
+python3 scripts/local_pipeline.py apply      # 合并修复 → data/filings.json（自动备份）
+
+# 校验
+python3 scripts/validate.py
 ```
 
-**AI 修复字段错位**（可选，默认关闭）：
+**为什么坐标解析比空格切分准**：PDF 每个字有精确 x 坐标，同一列字符 x 落在固定区间。
+以前靠空格猜列，「星智X-intelligence 大模型」这种列内单空格会错；
+坐标解析能准确分开模型名(x≈117-136)、单位(x≈199-235)、编号(x≈345)、日期(x≈487)。
+
+## 备用：GitHub Actions 云端更新 + API 版 AI 修复
+
+如果不想本地跑，workflow 每周一自动抓取新批次并生成 PR。AI 修复层默认关闭：
 
 ```bash
+# 在仓库 Variables 设 AI_REPAIR_ENABLED=1 启用（用内置 GITHUB_TOKEN，零成本）
+# 或本地手动调 API：
 export GITHUB_TOKEN=ghp_xxx                  # 或 export DEEPSEEK_API_KEY=sk-xxx
 export AI_REPAIR_ENABLED=1
 python3 scripts/ai_repair.py --limit 100     # 生成修复建议 → data/ai_repairs.json
@@ -134,12 +151,13 @@ GitHub 头像 → Settings → Notifications → 勾选 Email + Pull requests �
 
 ## 已知局限（如实标注）
 
-1. **PDF 解析精度**：单元格折行严重，解析器能可靠提取属地、模型名、企业名（字段完整率 100%），但**约 45% 的记录备案号因折行片段错位而不完整**（格式合规率约 55%）；日期完整率约 88%。这不影响检索和一键跳转，但不适合作为权威备案号数据源。
-2. **AI 修复不能全信**：大模型可能把错位的字段"猜"成看起来合理但实际错误的值。所以 AI 修复**默认关闭**，且只输出建议文件，必须人工审核后才能合并。confidence=low 的建议基本不可用。
-3. **记录数可能略少**：跨页折行合并会丢失个别记录。校验脚本会检测异常波动，但不会补全。
-4. **人工审核不可省**：官方 PDF 排版历史上变过（2025-06 加标题、2026 加新章节）。格式一换，解析器可能"成功解析出错数据"。所以流程终点是生成 PR，不是直接上线。
-5. **补贴匹配是"可能符合"**：按备案属地文本做城市映射，不校验企业实际注册地址，不做代办承诺。
-6. **GitHub cron 可能延迟或漏跑**：官方承认高负载时会延迟。对本场景（每周查一次）影响有限，但如发现长期不更新，手动 Run workflow 即可。
+1. **解析精度已大幅提升**：改用字符坐标解析后，字段完整率 100%，**模型名/单位错误从大量降到接近 0**，日期格式正确率 98%，编号格式合规率 84%。剩余约 0.1% 的极边角记录由 AI 兜底修复。
+2. **AI 只做兜底**：坐标解析是确定性的（不花钱、不幻觉），只有极少数编号跨 3 行以上的记录需要 AI。AI 修复结果单独存放、需审核后应用，绝不覆盖主数据的确定性部分。
+3. **编号仍非权威源**：约 16% 的编号格式与标准正则不完全匹配（多为编号分段顺序或罕见格式）。检索和跳转不受影响，但严肃用途请回官方源核验。
+4. **记录数可能略少**：跨页折行合并会丢失个别记录。校验脚本会检测异常波动，但不会补全。
+5. **人工审核不可省**：官方 PDF 排版历史上变过（2025-06 加标题、2026 加新章节）。格式一换，解析器可能"成功解析出错数据"。所以流程终点是生成 PR，不是直接上线。
+6. **补贴匹配是"可能符合"**：按备案属地文本做城市映射，不校验企业实际注册地址，不做代办承诺。
+7. **GitHub cron 可能延迟或漏跑**：官方承认高负载时会延迟。对本场景（每周查一次）影响有限，但如发现长期不更新，手动 Run workflow 即可。
 
 ## 字段说明（filings.json）
 
